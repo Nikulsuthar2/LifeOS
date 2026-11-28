@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../core/models/task.dart';
@@ -33,6 +34,7 @@ class TaskCalendarView extends ConsumerWidget {
           child: SizedBox(
             width: double.infinity,
             child: SegmentedButton<CalendarViewType>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(
                   value: CalendarViewType.day,
@@ -105,6 +107,26 @@ class TaskCalendarView extends ConsumerWidget {
 // -------------------------------------------------------------
 // A. DAY VIEW (Day Navigator + Hourly grid with All-Day banner)
 // -------------------------------------------------------------
+String _formatCalendarDuration(int minutes) {
+  if (minutes < 60) return '${minutes}m';
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (m == 0) return '${h}h';
+  return '${h}h ${m}m';
+}
+
+String _calculateEndTimeString(String? startTime, int durationMinutes) {
+  if (startTime == null || !startTime.contains(':')) return '';
+  final parts = startTime.split(':');
+  final h = int.tryParse(parts[0]) ?? 0;
+  final m = int.tryParse(parts[1]) ?? 0;
+  final totalMins = h * 60 + m + durationMinutes;
+  final endH = (totalMins ~/ 60) % 24;
+  final endM = totalMins % 60;
+  final endStr = '${endH.toString().padLeft(2, '0')}:${endM.toString().padLeft(2, '0')}';
+  return TimeUtils.formatTo12Hour(endStr);
+}
+
 class _CalendarDayView extends ConsumerWidget {
   final DateTime selectedDate;
   final List<TaskItem> tasks;
@@ -133,7 +155,7 @@ class _CalendarDayView extends ConsumerWidget {
     final allDayTasks = dayTasks.where((t) => t.isAllDay).toList();
     final timedTasks = dayTasks.where((t) => !t.isAllDay).toList();
 
-    const hourHeight = 68.0;
+    const hourHeight = 84.0;
     const startHour = 6; // 06:00
     const endHour = 23; // 23:00
     final totalHours = endHour - startHour + 1;
@@ -279,170 +301,308 @@ class _CalendarDayView extends ConsumerWidget {
                   ),
                 ],
 
-                // Hourly Timeline Stack
-                SizedBox(
-                  height: totalHours * hourHeight,
-                  child: Stack(
-                    children: [
-                      // 1. Hour grid rows with time label OUTSIDE grid line
-                      ...List.generate(totalHours, (index) {
-                        final hour = startHour + index;
-                        final timeString = '${hour.toString().padLeft(2, '0')}:00';
+                // Hourly Timeline Stack with Hold & Drag support
+                Builder(
+                  builder: (timelineCtx) {
+                    return DragTarget<TaskItem>(
+                      onWillAcceptWithDetails: (details) => true,
+                      onAcceptWithDetails: (details) async {
+                        final box = timelineCtx.findRenderObject() as RenderBox?;
+                        if (box == null) return;
+                        final localOffset = box.globalToLocal(details.offset);
+                        final relativeY = localOffset.dy;
+                        final minutes = (relativeY / hourHeight) * 60.0;
+                        final snappedMins = ((minutes / 15.0).round() * 15).clamp(0, (endHour - startHour) * 60);
+                        final snappedHour = startHour + (snappedMins ~/ 60);
+                        final snappedMin = snappedMins % 60;
+                        final newTimeStr = '${snappedHour.toString().padLeft(2, '0')}:${snappedMin.toString().padLeft(2, '0')}';
 
-                        return Positioned(
-                          top: index * hourHeight,
-                          left: 0,
-                          right: 0,
-                          height: hourHeight,
-                          child: InkWell(
-                            onTap: () {
-                              CreateTaskScreen.open(
-                                context,
-                                initialDate: selectedDate,
-                                initialTime: timeString,
-                              );
-                            },
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Time label gutter (no border line above time)
-                                Container(
-                                  width: 58,
-                                  padding: const EdgeInsets.only(top: 2, right: 10),
-                                  alignment: Alignment.topRight,
-                                  child: Text(
-                                    TimeUtils.formatHour(hour),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                    ),
+                        final draggedTask = details.data;
+                        final actualId = draggedTask.id.contains('_occ_') ? draggedTask.id.split('_occ_').first : draggedTask.id;
+                        final updated = draggedTask.copyWith(
+                          id: actualId,
+                          dueDate: selectedDate,
+                          scheduledTime: newTimeStr,
+                        );
+                        await ref.read(taskRepositoryProvider).updateTask(updated);
+                        ref.invalidate(calendarTasksProvider);
+                        ref.invalidate(tasksListProvider);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Rescheduled "${draggedTask.title}" to ${TimeUtils.formatTo12Hour(newTimeStr)}'),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        }
+                      },
+                      builder: (ctx, candidateData, rejectedData) {
+                        final isHovered = candidateData.isNotEmpty;
+                        return Container(
+                          color: isHovered ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.05) : Colors.transparent,
+                          height: totalHours * hourHeight,
+                          child: Stack(
+                            children: [
+                              // 1. Hour grid rows with 4 divisions of 15 mins (:00, :15, :30, :45)
+                              ...List.generate(totalHours, (index) {
+                                final hour = startHour + index;
+                                final quarterHeight = hourHeight / 4.0; // 21.0
+
+                                return Positioned(
+                                  top: index * hourHeight,
+                                  left: 0,
+                                  right: 0,
+                                  height: hourHeight,
+                                  child: Stack(
+                                    children: [
+                                      ...List.generate(4, (qIdx) {
+                                        final minute = qIdx * 15;
+                                        final timeString = '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+                                        final isHalfHour = qIdx == 2;
+                                        final isHourStart = qIdx == 0;
+
+                                        return Positioned(
+                                          top: qIdx * quarterHeight,
+                                          left: 0,
+                                          right: 0,
+                                          height: quarterHeight,
+                                          child: InkWell(
+                                            onTap: () {
+                                              CreateTaskScreen.open(
+                                                context,
+                                                initialDate: selectedDate,
+                                                initialTime: timeString,
+                                              );
+                                            },
+                                            child: Row(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                // Time label gutter (58px)
+                                                Container(
+                                                  width: 58,
+                                                  padding: const EdgeInsets.only(top: 2, right: 10),
+                                                  alignment: Alignment.topRight,
+                                                  child: isHourStart
+                                                      ? Text(
+                                                          TimeUtils.formatHour(hour),
+                                                          style: TextStyle(
+                                                            fontSize: 11,
+                                                            fontWeight: FontWeight.w600,
+                                                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                                          ),
+                                                        )
+                                                      : null,
+                                                ),
+                                                // Division line
+                                                Expanded(
+                                                  child: Container(
+                                                    decoration: BoxDecoration(
+                                                      border: Border(
+                                                        top: BorderSide(
+                                                          color: (isDark ? const Color(0xFF28282E) : const Color(0xFFE5E5EA)).withValues(
+                                                            alpha: isHourStart ? 0.70 : (isHalfHour ? 0.40 : 0.18),
+                                                          ),
+                                                          width: isHourStart ? 0.9 : 0.6,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
                                   ),
-                                ),
-                                // Grid line starts to the right of the time gutter
-                                Expanded(
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      border: Border(
-                                        top: BorderSide(
-                                          color: (isDark ? const Color(0xFF222226) : const Color(0xFFE5E5EA)).withValues(alpha: 0.6),
-                                          width: 0.8,
+                                );
+                              }),
+
+                              // 2. Timed Task Cards (with Hold & Drag)
+                              ...timedTasks.map((task) {
+                                int hour = 9;
+                                int minute = 0;
+                                if (task.scheduledTime != null && task.scheduledTime!.contains(':')) {
+                                  final parts = task.scheduledTime!.split(':');
+                                  hour = int.tryParse(parts[0]) ?? 9;
+                                  minute = int.tryParse(parts[1]) ?? 0;
+                                }
+
+                                if (hour < startHour || hour > endHour) {
+                                  hour = hour.clamp(startHour, endHour);
+                                }
+
+                                final minutesFromStart = (hour - startHour) * 60 + minute;
+                                final topOffset = (minutesFromStart / 60.0) * hourHeight + 1.0;
+                                final durationMinutes = task.estimateMinutes > 0
+                                    ? ((task.estimateMinutes / 15.0).round() * 15).clamp(15, 360)
+                                    : 30;
+                                final cardHeight = ((durationMinutes / 60.0) * hourHeight) - 2.0;
+                                final durationLabel = _formatCalendarDuration(durationMinutes);
+                                final endTimeStr = _calculateEndTimeString(task.scheduledTime, durationMinutes);
+
+                                Color cardAccent;
+                                switch (task.priority) {
+                                  case TaskPriority.urgent:
+                                    cardAccent = AppColors.urgent;
+                                    break;
+                                  case TaskPriority.high:
+                                    cardAccent = AppColors.high;
+                                    break;
+                                  case TaskPriority.medium:
+                                    cardAccent = Theme.of(context).colorScheme.primary;
+                                    break;
+                                  case TaskPriority.low:
+                                    cardAccent = AppColors.low;
+                                    break;
+                                }
+
+                                final taskCardWidget = GestureDetector(
+                                  onTap: () => TaskViewSheet.show(context, task),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Container(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: cardHeight < 36 ? 2 : 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: cardAccent.withValues(alpha: isDark ? 0.30 : 0.16),
+                                        borderRadius: BorderRadius.circular(8),
+                                        border: Border.all(
+                                          color: cardAccent.withValues(alpha: 0.45),
+                                          width: 1,
                                         ),
                                       ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-
-                      // 2. Timed Task Cards
-                      ...timedTasks.map((task) {
-                        int hour = 9;
-                        int minute = 0;
-                        if (task.scheduledTime != null && task.scheduledTime!.contains(':')) {
-                          final parts = task.scheduledTime!.split(':');
-                          hour = int.tryParse(parts[0]) ?? 9;
-                          minute = int.tryParse(parts[1]) ?? 0;
-                        }
-
-                        if (hour < startHour || hour > endHour) {
-                          hour = hour.clamp(startHour, endHour);
-                        }
-
-                        final minutesFromStart = (hour - startHour) * 60 + minute;
-                        final topOffset = (minutesFromStart / 60.0) * hourHeight;
-                        final durationMinutes = task.estimateMinutes.clamp(20, 180);
-                        final cardHeight = ((durationMinutes / 60.0) * hourHeight).clamp(52.0, 180.0);
-
-                        Color cardAccent;
-                        switch (task.priority) {
-                          case TaskPriority.urgent:
-                            cardAccent = AppColors.urgent;
-                            break;
-                          case TaskPriority.high:
-                            cardAccent = AppColors.high;
-                            break;
-                          case TaskPriority.medium:
-                            cardAccent = Theme.of(context).colorScheme.primary;
-                            break;
-                          case TaskPriority.low:
-                            cardAccent = AppColors.low;
-                            break;
-                        }
-
-                        return Positioned(
-                          top: topOffset,
-                          left: 64,
-                          right: 14,
-                          height: cardHeight,
-                          child: GestureDetector(
-                            onTap: () => TaskViewSheet.show(context, task),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: cardAccent.withValues(alpha: isDark ? 0.28 : 0.16),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: cardAccent.withValues(alpha: 0.35),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  // Left accent vertical pill
-                                  Container(
-                                    width: 3.5,
-                                    height: double.infinity,
-                                    decoration: BoxDecoration(
-                                      color: cardAccent,
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  // Title & Subtitle column
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          task.title,
-                                          maxLines: cardHeight < 60 ? 1 : 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w700,
-                                            decoration: task.isCompleted ? TextDecoration.lineThrough : null,
-                                            color: isDark ? Colors.white : Colors.black87,
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 3.5,
+                                            height: double.infinity,
+                                            decoration: BoxDecoration(
+                                              color: cardAccent,
+                                              borderRadius: BorderRadius.circular(2),
+                                            ),
                                           ),
-                                        ),
-                                        if (cardHeight >= 48) ...[
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${TimeUtils.formatTo12Hour(task.scheduledTime)} · ${task.estimateMinutes}m',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w500,
-                                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              task.title,
+                                              maxLines: cardHeight >= 70 ? 2 : 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                                                color: isDark ? Colors.white : Colors.black87,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                            decoration: BoxDecoration(
+                                              color: cardAccent.withValues(alpha: 0.22),
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
+                                            child: Text(
+                                              durationLabel,
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: cardAccent,
+                                              ),
                                             ),
                                           ),
                                         ],
-                                      ],
+                                      ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
+                                );
+
+                                return Positioned(
+                                  top: topOffset,
+                                  left: 64,
+                                  right: 14,
+                                  height: cardHeight,
+                                  child: LongPressDraggable<TaskItem>(
+                                    data: task,
+                                    hapticFeedbackOnStart: true,
+                                    feedback: Material(
+                                      color: Colors.transparent,
+                                      child: Container(
+                                        width: 220,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: isDark ? const Color(0xFF1E1E26) : Colors.white,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: cardAccent, width: 2),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: cardAccent.withValues(alpha: 0.4),
+                                              blurRadius: 16,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 3.5,
+                                              height: 14,
+                                              decoration: BoxDecoration(
+                                                color: cardAccent,
+                                                borderRadius: BorderRadius.circular(2),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                task.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: isDark ? Colors.white : Colors.black87,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                              decoration: BoxDecoration(
+                                                color: cardAccent.withValues(alpha: 0.2),
+                                                borderRadius: BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                durationLabel,
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: cardAccent,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    childWhenDragging: Opacity(
+                                      opacity: 0.25,
+                                      child: taskCardWidget,
+                                    ),
+                                    child: taskCardWidget,
+                                  ),
+                                );
+                              }),
+                            ],
                           ),
                         );
-                      }),
-                    ],
-                  ),
+                      },
+                    );
+                  },
                 ),
               ],
             ),
@@ -475,9 +635,9 @@ class _CalendarWeekView extends ConsumerWidget {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    const hourHeight = 62.0;
-    const startHour = 7; // 07:00
-    const endHour = 22; // 22:00
+    const hourHeight = 84.0;
+    const startHour = 6; // 06:00
+    const endHour = 23; // 23:00
     final totalHours = endHour - startHour + 1;
 
     // Separate all-day tasks
@@ -654,43 +814,65 @@ class _CalendarWeekView extends ConsumerWidget {
               height: totalHours * hourHeight,
               child: Stack(
                 children: [
-                  // Hour dividing lines and vertical time labels on left OUTSIDE grid line
+                  // Hour dividing lines with 4 divisions of 15 mins (:00, :15, :30, :45)
                   ...List.generate(totalHours, (index) {
                     final hour = startHour + index;
+                    final quarterHeight = hourHeight / 4.0; // 21.0
 
                     return Positioned(
                       top: index * hourHeight,
                       left: 0,
                       right: 0,
                       height: hourHeight,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Stack(
                         children: [
-                          Container(
-                            width: 46,
-                            padding: const EdgeInsets.only(top: 2, right: 6),
-                            alignment: Alignment.topRight,
-                            child: Text(
-                              TimeUtils.formatHour(hour),
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                border: Border(
-                                  top: BorderSide(
-                                    color: (isDark ? const Color(0xFF222226) : const Color(0xFFE5E5EA)).withValues(alpha: 0.5),
-                                    width: 0.7,
+                          ...List.generate(4, (qIdx) {
+                            final isHourStart = qIdx == 0;
+                            final isHalfHour = qIdx == 2;
+
+                            return Positioned(
+                              top: qIdx * quarterHeight,
+                              left: 0,
+                              right: 0,
+                              height: quarterHeight,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Time gutter on left (width 46)
+                                  Container(
+                                    width: 46,
+                                    padding: const EdgeInsets.only(top: 2, right: 6),
+                                    alignment: Alignment.topRight,
+                                    child: isHourStart
+                                        ? Text(
+                                            TimeUtils.formatHour(hour),
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                            ),
+                                          )
+                                        : null,
                                   ),
-                                ),
+                                  // Grid division line across all 7 columns
+                                  Expanded(
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          top: BorderSide(
+                                            color: (isDark ? const Color(0xFF28282E) : const Color(0xFFE5E5EA)).withValues(
+                                              alpha: isHourStart ? 0.65 : (isHalfHour ? 0.40 : 0.18),
+                                            ),
+                                            width: isHourStart ? 0.8 : 0.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ),
+                            );
+                          }),
                         ],
                       ),
                     );
@@ -709,119 +891,253 @@ class _CalendarWeekView extends ConsumerWidget {
                         }).toList();
 
                         return Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              border: Border(
-                                right: BorderSide(
-                                  color: (isDark ? const Color(0xFF222226) : const Color(0xFFE5E5EA)).withValues(alpha: 0.35),
-                                  width: 0.7,
-                                ),
-                              ),
-                            ),
-                            child: Stack(
-                              children: [
-                                // Tap empty area to add task
-                                Positioned.fill(
-                                  child: InkWell(
-                                    onTap: () {
-                                      CreateTaskScreen.open(context, initialDate: day);
-                                    },
-                                  ),
-                                ),
+                          child: Builder(
+                            builder: (columnCtx) {
+                              return DragTarget<TaskItem>(
+                                onWillAcceptWithDetails: (details) => true,
+                                onAcceptWithDetails: (details) async {
+                                  final box = columnCtx.findRenderObject() as RenderBox?;
+                                  if (box == null) return;
+                                  final localOffset = box.globalToLocal(details.offset);
+                                  final relativeY = localOffset.dy;
+                                  final minutes = (relativeY / hourHeight) * 60.0;
+                                  final snappedMins = ((minutes / 15.0).round() * 15).clamp(0, (endHour - startHour) * 60);
+                                  final snappedHour = startHour + (snappedMins ~/ 60);
+                                  final snappedMin = snappedMins % 60;
+                                  final newTimeStr = '${snappedHour.toString().padLeft(2, '0')}:${snappedMin.toString().padLeft(2, '0')}';
 
-                                // Timed task cards placed in slots
-                                ...dayTimed.map((task) {
-                                  int hour = 9;
-                                  int minute = 0;
-                                  if (task.scheduledTime != null && task.scheduledTime!.contains(':')) {
-                                    final parts = task.scheduledTime!.split(':');
-                                    hour = int.tryParse(parts[0]) ?? 9;
-                                    minute = int.tryParse(parts[1]) ?? 0;
+                                  final draggedTask = details.data;
+                                  final actualId = draggedTask.id.contains('_occ_') ? draggedTask.id.split('_occ_').first : draggedTask.id;
+                                  final updated = draggedTask.copyWith(
+                                    id: actualId,
+                                    dueDate: day,
+                                    scheduledTime: newTimeStr,
+                                  );
+                                  await ref.read(taskRepositoryProvider).updateTask(updated);
+                                  ref.invalidate(calendarTasksProvider);
+                                  ref.invalidate(tasksListProvider);
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('Moved "${draggedTask.title}" to ${DateFormat('E, MMM d').format(day)} at ${TimeUtils.formatTo12Hour(newTimeStr)}'),
+                                        duration: const Duration(seconds: 2),
+                                      ),
+                                    );
                                   }
-
-                                  if (hour < startHour || hour > endHour) {
-                                    hour = hour.clamp(startHour, endHour);
-                                  }
-
-                                  final minutesFromStart = (hour - startHour) * 60 + minute;
-                                  final topOffset = (minutesFromStart / 60.0) * hourHeight;
-                                  final durationMinutes = task.estimateMinutes.clamp(15, 120);
-                                  final cardHeight = ((durationMinutes / 60.0) * hourHeight).clamp(42.0, 140.0);
-
-                                  Color cardAccent;
-                                  switch (task.priority) {
-                                    case TaskPriority.urgent:
-                                      cardAccent = AppColors.urgent;
-                                      break;
-                                    case TaskPriority.high:
-                                      cardAccent = AppColors.high;
-                                      break;
-                                    case TaskPriority.medium:
-                                      cardAccent = Theme.of(context).colorScheme.primary;
-                                      break;
-                                    case TaskPriority.low:
-                                      cardAccent = AppColors.low;
-                                      break;
-                                  }
-
-                                  return Positioned(
-                                    top: topOffset,
-                                    left: 1.5,
-                                    right: 1.5,
-                                    height: cardHeight,
-                                    child: GestureDetector(
-                                      onTap: () => TaskViewSheet.show(context, task),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: cardAccent.withValues(alpha: isDark ? 0.32 : 0.20),
-                                          borderRadius: BorderRadius.circular(5),
-                                          border: Border.all(
-                                            color: cardAccent.withValues(alpha: 0.5),
-                                            width: 1,
-                                          ),
-                                        ),
-                                        child: SizedBox(
-                                          width: double.infinity,
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                task.title,
-                                                maxLines: cardHeight < 52 ? 2 : 3,
-                                                overflow: TextOverflow.ellipsis,
-                                                softWrap: true,
-                                                style: TextStyle(
-                                                  fontSize: 9.5,
-                                                  height: 1.15,
-                                                  fontWeight: FontWeight.w700,
-                                                  decoration: task.isCompleted ? TextDecoration.lineThrough : null,
-                                                  color: isDark ? Colors.white : Colors.black87,
-                                                ),
-                                              ),
-                                              if (cardHeight >= 64 && task.scheduledTime != null) ...[
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  TimeUtils.formatTo12Hour(task.scheduledTime),
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 8.5,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                                  ),
-                                                ),
-                                              ],
-                                            ],
-                                          ),
+                                },
+                                builder: (ctx, candidateData, rejectedData) {
+                                  final isHovered = candidateData.isNotEmpty;
+                                  return Container(
+                                    decoration: BoxDecoration(
+                                      color: isHovered ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08) : null,
+                                      border: Border(
+                                        right: BorderSide(
+                                          color: (isDark ? const Color(0xFF222226) : const Color(0xFFE5E5EA)).withValues(alpha: 0.35),
+                                          width: 0.7,
                                         ),
                                       ),
                                     ),
+                                    child: Stack(
+                                      children: [
+                                        // Tap empty area to add task
+                                        Positioned.fill(
+                                          child: InkWell(
+                                            onTap: () {
+                                              CreateTaskScreen.open(context, initialDate: day);
+                                            },
+                                          ),
+                                        ),
+
+                                        // Timed task cards placed in slots (with Hold & Drag)
+                                        ...dayTimed.map((task) {
+                                          int hour = 9;
+                                          int minute = 0;
+                                          if (task.scheduledTime != null && task.scheduledTime!.contains(':')) {
+                                            final parts = task.scheduledTime!.split(':');
+                                            hour = int.tryParse(parts[0]) ?? 9;
+                                            minute = int.tryParse(parts[1]) ?? 0;
+                                          }
+
+                                          if (hour < startHour || hour > endHour) {
+                                            hour = hour.clamp(startHour, endHour);
+                                          }
+
+                                          final minutesFromStart = (hour - startHour) * 60 + minute;
+                                          final topOffset = (minutesFromStart / 60.0) * hourHeight + 1.0;
+                                          final durationMinutes = task.estimateMinutes > 0
+                                              ? ((task.estimateMinutes / 15.0).round() * 15).clamp(15, 360)
+                                              : 30;
+                                          final cardHeight = ((durationMinutes / 60.0) * hourHeight) - 2.0;
+                                          final durationLabel = _formatCalendarDuration(durationMinutes);
+
+                                          Color cardAccent;
+                                          switch (task.priority) {
+                                            case TaskPriority.urgent:
+                                              cardAccent = AppColors.urgent;
+                                              break;
+                                            case TaskPriority.high:
+                                              cardAccent = AppColors.high;
+                                              break;
+                                            case TaskPriority.medium:
+                                              cardAccent = Theme.of(context).colorScheme.primary;
+                                              break;
+                                            case TaskPriority.low:
+                                              cardAccent = AppColors.low;
+                                              break;
+                                          }
+
+                                          final weekCardWidget = GestureDetector(
+                                            onTap: () => TaskViewSheet.show(context, task),
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(5),
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: cardAccent.withValues(alpha: isDark ? 0.34 : 0.22),
+                                                  borderRadius: BorderRadius.circular(5),
+                                                  border: Border.all(
+                                                    color: cardAccent.withValues(alpha: 0.55),
+                                                    width: 1,
+                                                  ),
+                                                ),
+                                                child: SizedBox(
+                                                  width: double.infinity,
+                                                  height: double.infinity,
+                                                  child: cardHeight < 36
+                                                      ? Text(
+                                                          task.title,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: TextStyle(
+                                                            fontSize: 9,
+                                                            fontWeight: FontWeight.w700,
+                                                            decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                                                            color: isDark ? Colors.white : Colors.black87,
+                                                          ),
+                                                        )
+                                                      : Column(
+                                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                                          mainAxisAlignment: MainAxisAlignment.center,
+                                                          mainAxisSize: MainAxisSize.min,
+                                                          children: [
+                                                            Flexible(
+                                                              child: Text(
+                                                                task.title,
+                                                                maxLines: cardHeight < 55 ? 1 : 2,
+                                                                overflow: TextOverflow.ellipsis,
+                                                                softWrap: true,
+                                                                style: TextStyle(
+                                                                  fontSize: 9.5,
+                                                                  height: 1.15,
+                                                                  fontWeight: FontWeight.w700,
+                                                                  decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                                                                  color: isDark ? Colors.white : Colors.black87,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            if (cardHeight >= 46) ...[
+                                                              const SizedBox(height: 1),
+                                                              Text(
+                                                                durationLabel,
+                                                                maxLines: 1,
+                                                                overflow: TextOverflow.ellipsis,
+                                                                style: TextStyle(
+                                                                  fontSize: 8.5,
+                                                                  fontWeight: FontWeight.w700,
+                                                                  color: cardAccent,
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ],
+                                                        ),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+
+                                          return Positioned(
+                                            top: topOffset,
+                                            left: 1.5,
+                                            right: 1.5,
+                                            height: cardHeight,
+                                            child: LongPressDraggable<TaskItem>(
+                                              data: task,
+                                              hapticFeedbackOnStart: true,
+                                              feedback: Material(
+                                                color: Colors.transparent,
+                                                child: Container(
+                                                  width: 170,
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                                                  decoration: BoxDecoration(
+                                                    color: isDark ? const Color(0xFF1E1E26) : Colors.white,
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    border: Border.all(color: cardAccent, width: 2),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: cardAccent.withValues(alpha: 0.4),
+                                                        blurRadius: 14,
+                                                        offset: const Offset(0, 4),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Container(
+                                                        width: 3,
+                                                        height: 14,
+                                                        decoration: BoxDecoration(
+                                                          color: cardAccent,
+                                                          borderRadius: BorderRadius.circular(2),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 6),
+                                                      Expanded(
+                                                        child: Text(
+                                                          task.title,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: TextStyle(
+                                                            fontSize: 11.5,
+                                                            fontWeight: FontWeight.w700,
+                                                            color: isDark ? Colors.white : Colors.black87,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Container(
+                                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                                        decoration: BoxDecoration(
+                                                          color: cardAccent.withValues(alpha: 0.2),
+                                                          borderRadius: BorderRadius.circular(3),
+                                                        ),
+                                                        child: Text(
+                                                          durationLabel,
+                                                          style: TextStyle(
+                                                            fontSize: 9.5,
+                                                            fontWeight: FontWeight.w700,
+                                                            color: cardAccent,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                              childWhenDragging: Opacity(
+                                                opacity: 0.25,
+                                                child: weekCardWidget,
+                                              ),
+                                              child: weekCardWidget,
+                                            ),
+                                          );
+                                        }),
+                                      ],
+                                    ),
                                   );
-                                }),
-                              ],
-                            ),
+                                },
+                              );
+                            },
                           ),
                         );
                       }).toList(),

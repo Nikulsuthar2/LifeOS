@@ -91,6 +91,7 @@ class _BucketListScreenState extends ConsumerState<BucketListScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 4),
               child: SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: 'all', label: Text('All')),
                   ButtonSegment(value: 'wishlist', label: Text('Wishlist')),

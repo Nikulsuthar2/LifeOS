@@ -431,6 +431,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
               SizedBox(
                 width: double.infinity,
                 child: SegmentedButton<TaskPriority>(
+                  showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(
                       value: TaskPriority.low,

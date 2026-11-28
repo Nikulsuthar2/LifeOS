@@ -137,6 +137,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 6),
               child: SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: 'all', label: Text('All')),
                   ButtonSegment(value: 'active', label: Text('Active')),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../../../../core/widgets/empty_state.dart';
 import '../providers/habit_provider.dart';
 import '../widgets/habit_card.dart';
@@ -29,9 +30,17 @@ class HabitsScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
       appBar: AppBar(
+        titleSpacing: AppSpacing.lg,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: const Text(
           'Habits',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20, letterSpacing: -0.3),
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 22,
+            letterSpacing: -0.5,
+          ),
         ),
         actions: [
           IconButton(
@@ -40,7 +49,6 @@ class HabitsScreen extends ConsumerWidget {
                   ? Icons.view_agenda_rounded
                   : Icons.format_list_bulleted_rounded,
               size: 22,
-              color: primary,
             ),
             tooltip: viewMode == HabitViewMode.expanded
                 ? 'Switch to Compact View'
@@ -50,12 +58,13 @@ class HabitsScreen extends ConsumerWidget {
             },
           ),
           IconButton(
-            icon: Icon(Icons.add_rounded, size: 24, color: primary),
+            icon: const Icon(Icons.add_rounded, size: 22),
             tooltip: 'Create Habit',
             onPressed: () {
               HabitDetailScreen.open(context, isNew: true);
             },
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: Column(

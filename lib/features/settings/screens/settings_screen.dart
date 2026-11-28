@@ -232,6 +232,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(
                         value: ThemeMode.system,

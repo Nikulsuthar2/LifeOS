@@ -254,6 +254,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   child: SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<String>(
+                      showSelectedIcon: false,
                       segments: const [
                         ButtonSegment(
                           value: 'all',
@@ -435,75 +436,32 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                           physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                           padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.xs, AppSpacing.lg, 100),
                           children: [
-                            // 1. Pending Section (Always present by default)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: AppSpacing.sm, top: 6),
-                              child: Text(
-                                'PENDING (${pendingTasks.length})',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.8,
-                                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                ),
-                              ),
-                            ),
-                            if (pendingTasks.isNotEmpty) ...[
-                              ...pendingTasks.map((task) {
-                                return TaskCard(
-                                  task: task,
-                                  onTap: () => TaskViewSheet.show(context, task),
-                                );
-                              }),
-                            ] else ...[
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                                child: Text(
-                                  'No pending tasks',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                  ),
-                                ),
-                              ),
-                            ],
-
-                            const SizedBox(height: AppSpacing.lg),
-
-                            // 2. Completed Section (Always present by default)
-                            InkWell(
-                              onTap: () {
-                                setState(() => _isCompletedExpanded = !_isCompletedExpanded);
-                              },
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                                child: Row(
-                                  children: [
-                                    Text(
-                                      'COMPLETED (${completedTasks.length})',
+                            if (currentFilter == 'pending') ...[
+                              // Single clean list of pending tasks without subsection header or empty completed section
+                              if (pendingTasks.isNotEmpty) ...[
+                                ...pendingTasks.map((task) {
+                                  return TaskCard(
+                                    task: task,
+                                    onTap: () => TaskViewSheet.show(context, task),
+                                  );
+                                }),
+                              ] else ...[
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 24),
+                                  child: Center(
+                                    child: Text(
+                                      'No pending tasks',
                                       style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.8,
+                                        fontSize: 13,
                                         color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Icon(
-                                      _isCompletedExpanded
-                                          ? Icons.keyboard_arrow_up_rounded
-                                          : Icons.keyboard_arrow_down_rounded,
-                                      size: 18,
-                                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                            if (_isCompletedExpanded) ...[
+                              ],
+                            ] else if (currentFilter == 'completed') ...[
+                              // Single clean list of completed tasks without pending subsection or empty pending section
                               if (completedTasks.isNotEmpty) ...[
-                                const SizedBox(height: AppSpacing.xs),
                                 ...completedTasks.map((task) {
                                   return TaskCard(
                                     task: task,
@@ -512,15 +470,82 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                 }),
                               ] else ...[
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
+                                  padding: const EdgeInsets.symmetric(vertical: 24),
+                                  child: Center(
+                                    child: Text(
+                                      'No completed tasks',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ] else ...[
+                              // 'All' or 'Inbox' view with structured sections
+                              if (pendingTasks.isNotEmpty) ...[
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: AppSpacing.sm, top: 6),
                                   child: Text(
-                                    'No completed tasks yet',
+                                    'PENDING (${pendingTasks.length})',
                                     style: TextStyle(
-                                      fontSize: 13,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.8,
                                       color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                                     ),
                                   ),
                                 ),
+                                ...pendingTasks.map((task) {
+                                  return TaskCard(
+                                    task: task,
+                                    onTap: () => TaskViewSheet.show(context, task),
+                                  );
+                                }),
+                              ],
+
+                              if (completedTasks.isNotEmpty) ...[
+                                const SizedBox(height: AppSpacing.md),
+                                InkWell(
+                                  onTap: () {
+                                    setState(() => _isCompletedExpanded = !_isCompletedExpanded);
+                                  },
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    child: Row(
+                                      children: [
+                                        Text(
+                                          'COMPLETED (${completedTasks.length})',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.8,
+                                            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Icon(
+                                          _isCompletedExpanded
+                                              ? Icons.keyboard_arrow_up_rounded
+                                              : Icons.keyboard_arrow_down_rounded,
+                                          size: 18,
+                                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (_isCompletedExpanded) ...[
+                                  const SizedBox(height: AppSpacing.xs),
+                                  ...completedTasks.map((task) {
+                                    return TaskCard(
+                                      task: task,
+                                      onTap: () => TaskViewSheet.show(context, task),
+                                    );
+                                  }),
+                                ],
                               ],
                             ],
                           ],

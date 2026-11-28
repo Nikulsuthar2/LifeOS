@@ -425,7 +425,7 @@ class HabitCard extends ConsumerWidget {
                               curve: Curves.easeOutCubic,
                               height: 32,
                               decoration: BoxDecoration(
-                                shape: BoxShape.circle,
+                                borderRadius: BorderRadius.circular(8),
                                 color: !isUnlocked
                                     ? Colors.transparent
                                     : status == HabitDayStatus.done

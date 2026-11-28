@@ -150,7 +150,7 @@ void main() {
       final habitsWithStatus = await habitRepo.getHabitsWithStatus();
       final habit = habitsWithStatus.first.habit;
 
-      const testDateStr = '2026-11-25';
+      const testDateStr = '2026-10-15';
 
       // 1. Initial state without log is pending
       // Cycle: pending -> done
@@ -167,14 +167,14 @@ void main() {
 
       // 2. Set to done, verify month logs
       await habitRepo.setHabitDayStatus(habit.id, testDateStr, HabitDayStatus.done);
-      final monthResult = await habitRepo.getMonthLogs(habit.id, 2026, 11);
+      final monthResult = await habitRepo.getMonthLogs(habit.id, 2026, 10);
       expect(monthResult.dayStatuses[testDateStr], HabitDayStatus.done);
 
       // 3. Restart habit progress
       await habitRepo.restartHabitProgress(habit.id);
       final restartedHabit = await habitRepo.getHabitById(habit.id);
       expect(restartedHabit, isNotNull);
-      final monthResultAfterRestart = await habitRepo.getMonthLogs(habit.id, 2026, 11);
+      final monthResultAfterRestart = await habitRepo.getMonthLogs(habit.id, 2026, 10);
       expect(monthResultAfterRestart.dayStatuses[testDateStr], isNull);
     });
 

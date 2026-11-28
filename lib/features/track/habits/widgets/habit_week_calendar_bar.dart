@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../providers/habit_provider.dart';
 
 /// Minimal, Material 3 Expressive Expandable Calendar for Life OS Habits.
 /// - Collapsed: Shows the snappy 7-day week bar (Mon - Sun).
 /// - Expanded: Expands in-place into the full month calendar.
-/// - Inherits page background (pitch charcoal #09090B).
+/// - Inherits page background (transparent, zero separate card boxes).
 class HabitWeekCalendarBar extends ConsumerStatefulWidget {
   const HabitWeekCalendarBar({super.key});
 
@@ -98,6 +99,7 @@ class _HabitWeekCalendarBarState extends ConsumerState<HabitWeekCalendarBar> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
     final selectedDate = ref.watch(selectedHabitDateProvider);
     final isExpanded = ref.watch(habitCalendarExpandedProvider);
 
@@ -109,7 +111,9 @@ class _HabitWeekCalendarBarState extends ConsumerState<HabitWeekCalendarBar> {
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final isCurrentMonth = _displayedMonth.year == today.year && _displayedMonth.month == today.month;
+    final isToday = selectedDate.year == today.year &&
+        selectedDate.month == today.month &&
+        selectedDate.day == today.day;
 
     return Container(
       decoration: const BoxDecoration(
@@ -119,7 +123,7 @@ class _HabitWeekCalendarBarState extends ConsumerState<HabitWeekCalendarBar> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Header Row: Month Name + Arrow button to toggle expand
+          // 1. Month / Year title with dropdown arrow + Today pill + Chevrons when expanded
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -127,29 +131,26 @@ class _HabitWeekCalendarBarState extends ConsumerState<HabitWeekCalendarBar> {
                 onTap: _toggleExpanded,
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         DateFormat('MMMM yyyy').format(_displayedMonth),
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          letterSpacing: -0.2,
+                          letterSpacing: -0.3,
                           color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                         ),
                       ),
                       const SizedBox(width: 4),
-                      AnimatedRotation(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        turns: isExpanded ? 0.5 : 0.0,
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 16,
-                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                        ),
+                      Icon(
+                        isExpanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 20,
+                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                       ),
                     ],
                   ),
@@ -159,69 +160,127 @@ class _HabitWeekCalendarBarState extends ConsumerState<HabitWeekCalendarBar> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (!isCurrentMonth)
-                    TextButton(
+                  // Month navigation chevrons when in expanded mode
+                  if (isExpanded) ...[
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left, size: 20),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Previous Month',
                       onPressed: () {
-                        ref.read(selectedHabitDateProvider.notifier).jumpToToday();
+                        if (_monthPageController.hasClients) {
+                          _monthPageController.previousPage(
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOutCubic,
+                          );
+                        }
                       },
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right, size: 20),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Next Month',
+                      onPressed: () {
+                        if (_monthPageController.hasClients) {
+                          _monthPageController.nextPage(
+                            duration: const Duration(milliseconds: 250),
+                            curve: Curves.easeOutCubic,
+                          );
+                        }
+                      },
+                    ),
+                  ],
+
+                  if (!isToday) ...[
+                    const SizedBox(width: 4),
+                    GestureDetector(
+                      onTap: () {
+                        ref.read(selectedHabitDateProvider.notifier).jumpToToday();
+                        _syncWithDate(today);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                          border: Border.all(
+                            color: primary.withValues(alpha: 0.35),
+                            width: 1,
+                          ),
+                        ),
+                        child: Text(
+                          'Today',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: primary,
+                          ),
+                        ),
                       ),
-                      child: const Text('Today', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                     ),
-                  IconButton(
-                    icon: Icon(
-                      isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.calendar_month_rounded,
-                      size: 20,
-                      color: isExpanded ? Theme.of(context).colorScheme.primary : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                    ),
-                    tooltip: isExpanded ? 'Collapse to week' : 'Expand to month',
-                    visualDensity: VisualDensity.compact,
-                    onPressed: _toggleExpanded,
-                  ),
+                  ],
                 ],
               ),
             ],
           ),
 
-          const SizedBox(height: 6),
-
-          // Weekday Labels Header: Mon, Tue, Wed, Thu, Fri, Sat, Sun
-          Row(
-            children: List.generate(7, (index) {
-              final sampleDay = _anchorMonday.add(Duration(days: index));
-              final dayLetter = DateFormat('E').format(sampleDay).substring(0, 1);
-              final isWeekend = index >= 5;
-
-              return Expanded(
-                child: Center(
-                  child: Text(
-                    dayLetter,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isWeekend
-                          ? (isDark ? const Color(0xFF71717A) : const Color(0xFF8E8E93))
-                          : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+          // 2. Fixed 7-Column Weekday Header Bar (MON, TUE, WED, THU, FRI, SAT, SUN)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
+            child: Row(
+              children: const ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map((dayName) {
+                return Expanded(
+                  child: Center(
+                    child: Text(
+                      dayName,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.3,
+                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                      ),
                     ),
                   ),
-                ),
-              );
-            }),
+                );
+              }).toList(),
+            ),
           ),
 
-          const SizedBox(height: 6),
-
-          // Animated Body: 1 week (collapsed) vs Full Month (expanded)
+          // 3. Animated Body: 1 week (collapsed) vs Full Month (expanded)
           AnimatedCrossFade(
-            duration: const Duration(milliseconds: 260),
+            duration: const Duration(milliseconds: 240),
             firstCurve: Curves.easeOutCubic,
-            secondCurve: Curves.easeInCubic,
+            secondCurve: Curves.easeOutCubic,
+            sizeCurve: Curves.easeInOutCubic,
             crossFadeState: isExpanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
             firstChild: _buildCollapsedWeekView(selectedDate, today, isDark),
             secondChild: _buildExpandedMonthView(selectedDate, today, isDark),
+          ),
+
+          // 4. Subtle Hairline Drag / Tap Handle
+          GestureDetector(
+            onTap: _toggleExpanded,
+            onVerticalDragUpdate: (details) {
+              if (details.primaryDelta != null) {
+                if (details.primaryDelta! < -4 && isExpanded) {
+                  ref.read(habitCalendarExpandedProvider.notifier).setExpanded(false);
+                } else if (details.primaryDelta! > 4 && !isExpanded) {
+                  ref.read(habitCalendarExpandedProvider.notifier).setExpanded(true);
+                }
+              }
+            },
+            child: Container(
+              color: Colors.transparent,
+              padding: const EdgeInsets.only(top: 4, bottom: 2),
+              alignment: Alignment.center,
+              child: Container(
+                width: 32,
+                height: 3.5,
+                decoration: BoxDecoration(
+                  color: (isDark ? AppColors.darkBorder : AppColors.lightBorder).withValues(alpha: 0.8),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
           ),
         ],
       ),
