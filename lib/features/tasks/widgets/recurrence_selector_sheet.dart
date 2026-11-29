@@ -141,7 +141,14 @@ class _RecurrenceSelectorSheetState extends State<RecurrenceSelectorSheet> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text('Cancel', style: TextStyle(color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                    ),
+                  ),
                 ),
                 Text(
                   'Repeat Task',
@@ -163,11 +170,11 @@ class _RecurrenceSelectorSheetState extends State<RecurrenceSelectorSheet> {
             // Presets in Inset Grouped container
             Container(
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFF2F2F7),
+                color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFF7F7FA),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF2A2A30) : const Color(0xFFE5E5EA),
-                  width: 0.8,
+                  color: isDark ? const Color(0xFF2A2A30) : const Color(0xFFE4E4E7),
+                  width: 1,
                 ),
               ),
               child: Column(
@@ -204,7 +211,7 @@ class _RecurrenceSelectorSheetState extends State<RecurrenceSelectorSheet> {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
-                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
@@ -231,17 +238,17 @@ class _RecurrenceSelectorSheetState extends State<RecurrenceSelectorSheet> {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.6,
-                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                  color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFF2F2F7),
+                  color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFF7F7FA),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF2A2A30) : const Color(0xFFE5E5EA),
-                    width: 0.8,
+                    color: isDark ? const Color(0xFF2A2A30) : const Color(0xFFE4E4E7),
+                    width: 1,
                   ),
                 ),
                 child: InkWell(
@@ -330,6 +337,9 @@ class _RecurrenceSelectorSheetState extends State<RecurrenceSelectorSheet> {
   Widget _buildDayPill(int dayNum, String label, bool isDark) {
     final isSelected = _selectedDaysOfWeek.contains(dayNum);
     final primary = Theme.of(context).colorScheme.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+        ? const Color(0xFF141416)
+        : Colors.white;
 
     return GestureDetector(
       onTap: () {
@@ -349,12 +359,12 @@ class _RecurrenceSelectorSheetState extends State<RecurrenceSelectorSheet> {
         height: 42,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? primary : (isDark ? const Color(0xFF1E1E22) : const Color(0xFFF2F2F7)),
+          color: isSelected ? primary : (isDark ? const Color(0xFF1E1E22) : const Color(0xFFF7F7FA)),
           shape: BoxShape.circle,
           border: Border.all(
             color: isSelected
                 ? primary
-                : (isDark ? const Color(0xFF2E2E34) : const Color(0xFFE5E5EA)),
+                : (isDark ? const Color(0xFF2E2E34) : const Color(0xFFE4E4E7)),
             width: 1,
           ),
         ),
@@ -363,7 +373,9 @@ class _RecurrenceSelectorSheetState extends State<RecurrenceSelectorSheet> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: isSelected ? Colors.white : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+            color: isSelected
+                ? onPrimary
+                : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
           ),
         ),
       ),
@@ -375,7 +387,7 @@ class _RecurrenceSelectorSheetState extends State<RecurrenceSelectorSheet> {
       height: 1,
       thickness: 0.8,
       indent: 14,
-      color: isDark ? const Color(0xFF28282E) : const Color(0xFFE5E5EA),
+      color: isDark ? const Color(0xFF28282E) : const Color(0xFFE4E4E7),
     );
   }
 }

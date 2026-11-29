@@ -219,6 +219,9 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+        ? const Color(0xFF141416)
+        : Colors.white;
     final rule = RecurrenceRule.fromString(_recurrence, endDate: _recurrenceEndDate);
 
     return Scaffold(
@@ -458,14 +461,26 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                     visualDensity: VisualDensity.compact,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     shape: WidgetStateProperty.all(
-                      RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     side: WidgetStateProperty.all(
                       BorderSide(
-                        color: isDark ? const Color(0xFF28282E) : const Color(0xFFE2E2E8),
-                        width: 0.8,
+                        color: isDark ? const Color(0xFF28282E) : const Color(0xFFE4E4E7),
+                        width: 1,
                       ),
                     ),
+                    backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return primary;
+                      }
+                      return isDark ? const Color(0xFF161618) : Colors.white;
+                    }),
+                    foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+                      if (states.contains(WidgetState.selected)) {
+                        return onPrimary;
+                      }
+                      return isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+                    }),
                   ),
                 ),
               ),
@@ -589,7 +604,13 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                                 const Text('Duration', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
                                 const Spacer(),
                                 IconButton(
-                                  icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
+                                  icon: Icon(
+                                    Icons.remove_circle_outline_rounded,
+                                    size: 20,
+                                    color: _estimateMinutes > 15
+                                        ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
+                                        : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
+                                  ),
                                   onPressed: _estimateMinutes > 15
                                       ? () => setState(() => _estimateMinutes = (_estimateMinutes - 15).clamp(15, 480))
                                       : null,
@@ -599,10 +620,14 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                   decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF222227) : const Color(0xFFE5E5EA),
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: isDark ? const Color(0xFF222227) : const Color(0xFFF7F7FA),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: isDark ? const Color(0xFF2E2E34) : const Color(0xFFE4E4E7),
+                                      width: 1,
+                                    ),
                                   ),
                                   child: Text(
                                     _formatDuration(_estimateMinutes),
@@ -615,7 +640,11 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 IconButton(
-                                  icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+                                  icon: Icon(
+                                    Icons.add_circle_outline_rounded,
+                                    size: 20,
+                                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                  ),
                                   onPressed: () => setState(() => _estimateMinutes = (_estimateMinutes + 15).clamp(15, 480)),
                                   visualDensity: VisualDensity.compact,
                                   padding: EdgeInsets.zero,
@@ -623,7 +652,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 10),
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: Row(
@@ -633,20 +662,30 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                                     padding: const EdgeInsets.only(right: 6),
                                     child: InkWell(
                                       onTap: () => setState(() => _estimateMinutes = m),
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(10),
                                       child: AnimatedContainer(
                                         duration: const Duration(milliseconds: 150),
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                         decoration: BoxDecoration(
-                                          color: isSelected ? primary : (isDark ? const Color(0xFF222227) : const Color(0xFFE5E5EA)),
-                                          borderRadius: BorderRadius.circular(12),
+                                          color: isSelected
+                                              ? primary
+                                              : (isDark ? const Color(0xFF222227) : const Color(0xFFF7F7FA)),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? primary
+                                                : (isDark ? const Color(0xFF2E2E34) : const Color(0xFFE4E4E7)),
+                                            width: 1,
+                                          ),
                                         ),
                                         child: Text(
                                           _formatDuration(m),
                                           style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                            color: isSelected ? Colors.white : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                                            fontSize: 12,
+                                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                                            color: isSelected
+                                                ? onPrimary
+                                                : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
                                           ),
                                         ),
                                       ),
@@ -837,26 +876,37 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
                       onPressed: _isSaving ? null : _saveChanges,
                       style: FilledButton.styleFrom(
                         backgroundColor: primary,
-                        foregroundColor: Colors.white,
+                        foregroundColor: onPrimary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
                         elevation: 0,
                       ),
                       child: _isSaving
-                          ? const SizedBox(
+                          ? SizedBox(
                               height: 20,
                               width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: onPrimary),
                             )
-                          : const Text('Save Changes', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                          : Text(
+                              'Save Changes',
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: onPrimary),
+                            ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Center(
-                    child: TextButton.icon(
+                    child: OutlinedButton.icon(
                       icon: Icon(Icons.bookmark_outline_rounded, size: 18, color: primary),
                       label: Text(
                         'Save as Template',
                         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primary),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: isDark ? const Color(0xFF2A2A30) : const Color(0xFFE4E4E7),
+                          width: 1,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _saveAsTemplate,
                     ),

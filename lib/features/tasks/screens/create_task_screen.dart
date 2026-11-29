@@ -172,11 +172,11 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFF2F2F7),
+                          color: isDark ? const Color(0xFF1E1E22) : const Color(0xFFF7F7FA),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF28282E) : const Color(0xFFE5E5EA),
-                            width: 0.8,
+                            color: isDark ? const Color(0xFF28282E) : const Color(0xFFE4E4E7),
+                            width: 1,
                           ),
                         ),
                         child: Row(
@@ -187,7 +187,14 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(t.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                                  Text(
+                                    t.title,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                    ),
+                                  ),
                                   if (t.description.isNotEmpty)
                                     Text(
                                       t.description,
@@ -195,13 +202,27 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                                       ),
                                     ),
                                 ],
                               ),
                             ),
-                            Text('${t.estimateMinutes}m', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${t.estimateMinutes}m',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: primary,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -313,6 +334,9 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+        ? const Color(0xFF141416)
+        : Colors.white;
     final rule = RecurrenceRule.fromString(_recurrence, endDate: _recurrenceEndDate);
 
     return Scaffold(
@@ -323,7 +347,14 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
         scrolledUnderElevation: 0,
         leading: TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text('Cancel', style: TextStyle(color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)),
+          child: Text(
+            'Cancel',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+            ),
+          ),
         ),
         leadingWidth: 72,
         title: Text(
@@ -356,11 +387,11 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                 // 1. Task Title (Modern flat style without floating border label)
                 Container(
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161618) : const Color(0xFFF2F2F7),
+                    color: isDark ? const Color(0xFF161618) : Colors.white,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA),
-                      width: 0.8,
+                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE4E4E7),
+                      width: 1,
                     ),
                   ),
                   child: TextFormField(
@@ -389,11 +420,11 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                 // 2. Notes / Description
                 Container(
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161618) : const Color(0xFFF2F2F7),
+                    color: isDark ? const Color(0xFF161618) : Colors.white,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA),
-                      width: 0.8,
+                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE4E4E7),
+                      width: 1,
                     ),
                   ),
                   child: TextFormField(
@@ -423,7 +454,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
-                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -435,13 +466,27 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Row(
                         children: [
-                          Icon(Icons.check_box_outline_blank_rounded, size: 18, color: isDark ? const Color(0xFF3F3F46) : const Color(0xFFC7C7CC)),
+                          Icon(
+                            Icons.check_box_outline_blank_rounded,
+                            size: 18,
+                            color: isDark ? const Color(0xFF3F3F46) : const Color(0xFFC7C7CC),
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
-                            child: Text(sub, style: const TextStyle(fontSize: 13.5)),
+                            child: Text(
+                              sub,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                              ),
+                            ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 16),
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextSecondary,
+                            ),
                             visualDensity: VisualDensity.compact,
                             onPressed: () => setState(() => _subtasks.removeAt(idx)),
                           ),
@@ -455,16 +500,19 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                     Expanded(
                       child: Container(
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF161618) : const Color(0xFFF2F2F7),
-                          borderRadius: BorderRadius.circular(8),
+                          color: isDark ? const Color(0xFF161618) : Colors.white,
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA),
-                            width: 0.8,
+                            color: isDark ? const Color(0xFF242428) : const Color(0xFFE4E4E7),
+                            width: 1,
                           ),
                         ),
                         child: TextField(
                           controller: _subtaskInputController,
-                          style: const TextStyle(fontSize: 13),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                          ),
                           decoration: InputDecoration(
                             hintText: 'Add a subtask...',
                             hintStyle: TextStyle(
@@ -495,7 +543,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
-                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xs),
@@ -529,27 +577,39 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                       visualDensity: VisualDensity.compact,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       shape: WidgetStateProperty.all(
-                        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       side: WidgetStateProperty.all(
                         BorderSide(
-                          color: isDark ? const Color(0xFF28282E) : const Color(0xFFE2E2E8),
-                          width: 0.8,
+                          color: isDark ? const Color(0xFF28282E) : const Color(0xFFE4E4E7),
+                          width: 1,
                         ),
                       ),
+                      backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+                        if (states.contains(WidgetState.selected)) {
+                          return primary;
+                        }
+                        return isDark ? const Color(0xFF161618) : Colors.white;
+                      }),
+                      foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+                        if (states.contains(WidgetState.selected)) {
+                          return onPrimary;
+                        }
+                        return isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+                      }),
                     ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                // 4. Inset Grouped Settings Card
+                // 5. Inset Grouped Settings Card
                 Container(
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161618) : const Color(0xFFF2F2F7),
-                    borderRadius: BorderRadius.circular(12),
+                    color: isDark ? const Color(0xFF161618) : Colors.white,
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA),
-                      width: 0.8,
+                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE4E4E7),
+                      width: 1,
                     ),
                   ),
                   child: Column(
@@ -567,7 +627,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                             setState(() => _startDate = picked);
                           }
                         },
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           child: Row(
@@ -590,7 +650,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                           ),
                         ),
                       ),
-                      Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA)),
+                      Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFF0F0F3)),
 
                       // All Day Row
                       Padding(
@@ -612,7 +672,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
 
                       // Time & Duration (visible when not All Day)
                       if (!_isAllDay) ...[
-                        Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA)),
+                        Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFF0F0F3)),
                         InkWell(
                           onTap: () async {
                             final picked = await showTimePicker(
@@ -645,7 +705,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                             ),
                           ),
                         ),
-                        Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA)),
+                        Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFF0F0F3)),
 
                         // Duration Stepper & Quick Pills (Multiple of 15 min, Non-dropdown)
                         Padding(
@@ -661,7 +721,13 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                                   const Spacer(),
                                   // Stepper Controls
                                   IconButton(
-                                    icon: const Icon(Icons.remove_circle_outline_rounded, size: 20),
+                                    icon: Icon(
+                                      Icons.remove_circle_outline_rounded,
+                                      size: 20,
+                                      color: _estimateMinutes > 15
+                                          ? (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary)
+                                          : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
+                                    ),
                                     onPressed: _estimateMinutes > 15
                                         ? () => setState(() => _estimateMinutes = (_estimateMinutes - 15).clamp(15, 480))
                                         : null,
@@ -671,10 +737,14 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                                     decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF222227) : const Color(0xFFE5E5EA),
-                                      borderRadius: BorderRadius.circular(6),
+                                      color: isDark ? const Color(0xFF222227) : const Color(0xFFF7F7FA),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: isDark ? const Color(0xFF2E2E34) : const Color(0xFFE4E4E7),
+                                        width: 1,
+                                      ),
                                     ),
                                     child: Text(
                                       _formatDuration(_estimateMinutes),
@@ -687,7 +757,11 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   IconButton(
-                                    icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
+                                    icon: Icon(
+                                      Icons.add_circle_outline_rounded,
+                                      size: 20,
+                                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                    ),
                                     onPressed: () => setState(() => _estimateMinutes = (_estimateMinutes + 15).clamp(15, 480)),
                                     visualDensity: VisualDensity.compact,
                                     padding: EdgeInsets.zero,
@@ -695,7 +769,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 10),
                               // Quick Duration Pills
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
@@ -706,20 +780,30 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                                       padding: const EdgeInsets.only(right: 6),
                                       child: InkWell(
                                         onTap: () => setState(() => _estimateMinutes = m),
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(10),
                                         child: AnimatedContainer(
                                           duration: const Duration(milliseconds: 150),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                                           decoration: BoxDecoration(
-                                            color: isSelected ? primary : (isDark ? const Color(0xFF222227) : const Color(0xFFE5E5EA)),
-                                            borderRadius: BorderRadius.circular(12),
+                                            color: isSelected
+                                                ? primary
+                                                : (isDark ? const Color(0xFF222227) : const Color(0xFFF7F7FA)),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: isSelected
+                                                  ? primary
+                                                  : (isDark ? const Color(0xFF2E2E34) : const Color(0xFFE4E4E7)),
+                                              width: 1,
+                                            ),
                                           ),
                                           child: Text(
                                             _formatDuration(m),
                                             style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                              color: isSelected ? Colors.white : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+                                              fontSize: 12,
+                                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                                              color: isSelected
+                                                  ? onPrimary
+                                                  : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
                                             ),
                                           ),
                                         ),
@@ -733,7 +817,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                         ),
                       ],
 
-                      Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA)),
+                      Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFF0F0F3)),
 
                       // Recurrence Row (Opens interactive RecurrenceSelectorSheet)
                       InkWell(
@@ -782,7 +866,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                       ),
 
                       if (_recurrence != 'none' && _recurrenceEndDate != null) ...[
-                        Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA)),
+                        Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFF0F0F3)),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           child: Row(
@@ -793,14 +877,18 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                               const Spacer(),
                               Text(
                                 DateFormat('MMM d, yyyy').format(_recurrenceEndDate!),
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                ),
                               ),
                             ],
                           ),
                         ),
                       ],
 
-                      Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFE5E5EA)),
+                      Divider(height: 1, thickness: 0.8, indent: 44, color: isDark ? const Color(0xFF242428) : const Color(0xFFF0F0F3)),
 
                       // Deadline Row
                       InkWell(
@@ -815,7 +903,7 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                             setState(() => _deadlineDate = picked);
                           }
                         },
-                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
+                        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           child: Row(
@@ -864,27 +952,38 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                         onPressed: _isSaving ? null : _submitTask,
                         style: FilledButton.styleFrom(
                           backgroundColor: primary,
-                          foregroundColor: Colors.white,
+                          foregroundColor: onPrimary,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           elevation: 0,
                         ),
                         child: _isSaving
-                            ? const SizedBox(
+                            ? SizedBox(
                                 height: 20,
                                 width: 20,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(strokeWidth: 2, color: onPrimary),
                               )
-                            : const Text('Create Task', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                            : Text(
+                                'Create Task',
+                                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: onPrimary),
+                              ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Center(
-                      child: TextButton.icon(
+                      child: OutlinedButton.icon(
                         onPressed: _saveAsTemplate,
                         icon: Icon(Icons.bookmark_outline_rounded, size: 18, color: primary),
                         label: Text(
                           'Save as Template',
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: primary),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(
+                            color: isDark ? const Color(0xFF2A2A30) : const Color(0xFFE4E4E7),
+                            width: 1,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
                     ),
