@@ -10,6 +10,8 @@ import '../../goals/providers/goal_provider.dart';
 import '../../goals/screens/goals_screen.dart';
 import '../../health/screens/health_screen.dart';
 import '../../journal/screens/journal_screen.dart';
+import '../../knowledge_hub/providers/knowledge_hub_provider.dart';
+import '../../knowledge_hub/screens/knowledge_hub_screen.dart';
 import '../../learning/providers/roadmap_provider.dart';
 import '../../learning/screens/roadmaps_screen.dart';
 import '../../notes/screens/notes_screen.dart';
@@ -41,6 +43,7 @@ class MoreScreen extends ConsumerWidget {
     final roadmapsAsync = ref.watch(roadmapsListProvider);
     final goalsAsync = ref.watch(goalsListProvider);
     final profileAsync = ref.watch(gamificationProfileProvider);
+    final hubInboxCount = ref.watch(inboxHubItemsProvider).value?.length ?? 0;
 
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
@@ -206,6 +209,18 @@ class MoreScreen extends ConsumerWidget {
           _buildCardContainer(
             isDark: isDark,
             children: [
+              _buildModuleTile(
+                context: context,
+                icon: CupertinoIcons.square_stack_3d_up_fill,
+                iconColor: primary,
+                title: '3-Zone Knowledge & Project Hub',
+                subtitle: 'Seasons, 00 Inbox, Active WIP limits, Waiting Room & Vault',
+                trailingBadge: hubInboxCount > 0 ? '$hubInboxCount inbox' : null,
+                badgeColor: primary,
+                onTap: () => KnowledgeHubScreen.open(context),
+                isDark: isDark,
+              ),
+              _buildDivider(isDark),
               _buildModuleTile(
                 context: context,
                 icon: CupertinoIcons.flag,

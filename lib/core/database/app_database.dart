@@ -160,6 +160,28 @@ class AppDatabase {
     await _createTables(db);
     await _seedDefaultTemplatesIfEmpty(db);
     await _seedDefaultGamificationIfEmpty(db);
+    await _seedDefaultKnowledgeHubIfEmpty(db);
+  }
+
+  Future<void> _seedDefaultKnowledgeHubIfEmpty(Database db) async {
+    try {
+      final catCount = Sqflite.firstIntValue(
+        await db.rawQuery('SELECT COUNT(*) FROM hub_topic_categories'),
+      ) ?? 0;
+      if (catCount == 0) {
+        final now = DateTime.now().toIso8601String();
+        final defaults = [
+          {'id': 'topic-coding-ai', 'name': 'Coding & AI', 'color': 0xFF6366F1, 'position': 0, 'created_at': now},
+          {'id': 'topic-3d-design', 'name': '3D & Design', 'color': 0xFFEC4899, 'position': 1, 'created_at': now},
+          {'id': 'topic-content', 'name': 'Content & Storytelling', 'color': 0xFFF59E0B, 'position': 2, 'created_at': now},
+          {'id': 'topic-tools', 'name': 'Tools & Utilities', 'color': 0xFF10B981, 'position': 3, 'created_at': now},
+          {'id': 'topic-someday', 'name': 'Someday Reading', 'color': 0xFF0EA5E9, 'position': 4, 'created_at': now},
+        ];
+        for (final c in defaults) {
+          await db.insert('hub_topic_categories', c, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _seedDefaultGamificationIfEmpty(Database db) async {
@@ -285,6 +307,9 @@ class AppDatabase {
       'projects',
       'schedule_blocks',
       'journal_entries',
+      'hub_seasons',
+      'hub_topic_categories',
+      'hub_items',
     ];
 
     for (final table in tables) {
@@ -318,6 +343,9 @@ class AppDatabase {
         'projects',
         'schedule_blocks',
         'journal_entries',
+        'hub_seasons',
+        'hub_topic_categories',
+        'hub_items',
       ];
 
       for (final table in tables.reversed) {
@@ -357,6 +385,9 @@ class AppDatabase {
         'goals',
         'schedule_blocks',
         'journal_entries',
+        'hub_seasons',
+        'hub_topic_categories',
+        'hub_items',
       ];
       for (final table in tables) {
         await txn.delete(table);

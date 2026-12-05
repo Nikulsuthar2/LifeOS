@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../features/health/screens/health_screen.dart';
 import '../../features/journal/screens/journal_screen.dart';
+import '../../features/knowledge_hub/widgets/quick_capture_hub_sheet.dart';
 import '../../features/notes/screens/note_edit_screen.dart';
 import '../../features/tasks/screens/create_task_screen.dart';
 import '../../features/track/focus/screens/focus_screen.dart';
@@ -195,6 +196,20 @@ class QuickActionGridSheet extends ConsumerWidget {
                   onTap: () {
                     Navigator.pop(context);
                     FocusScreen.open(context);
+                  },
+                ),
+
+                // 7. 5s Hub Capture
+                _buildActionCard(
+                  context: context,
+                  isDark: isDark,
+                  icon: Icons.bolt_rounded,
+                  iconColor: const Color(0xFF10B981),
+                  title: 'Hub Capture',
+                  subtitle: '5s save to 00 Inbox',
+                  onTap: () {
+                    Navigator.pop(context);
+                    QuickCaptureHubSheet.show(context);
                   },
                 ),
               ],

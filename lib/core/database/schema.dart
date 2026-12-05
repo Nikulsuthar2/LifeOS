@@ -386,6 +386,47 @@ class DatabaseSchema {
       created_at TEXT NOT NULL,
       FOREIGN KEY (project_id) REFERENCES projects (id) ON DELETE CASCADE
     );
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS hub_seasons (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      start_date TEXT NOT NULL,
+      end_date TEXT NOT NULL,
+      main_focus TEXT NOT NULL,
+      side_activity TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL
+    );
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS hub_topic_categories (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE,
+      color INTEGER NOT NULL DEFAULT 4284704497,
+      position INTEGER DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS hub_items (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      url TEXT,
+      media_type TEXT NOT NULL,
+      zone TEXT NOT NULL DEFAULT 'inbox',
+      energy_mode TEXT,
+      topic_category TEXT,
+      tags TEXT DEFAULT '[]',
+      takeaway_note TEXT DEFAULT '',
+      progress TEXT DEFAULT '',
+      priority_order INTEGER DEFAULT 0,
+      season_id TEXT,
+      is_completed INTEGER DEFAULT 0,
+      completed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
     '''
   ];
 
@@ -411,6 +452,10 @@ class DatabaseSchema {
     'CREATE INDEX IF NOT EXISTS idx_bucket_category ON bucket_list(category);',
     'CREATE INDEX IF NOT EXISTS idx_bucket_status ON bucket_list(status);',
     'CREATE INDEX IF NOT EXISTS idx_project_features_project ON project_features(project_id);',
+    'CREATE INDEX IF NOT EXISTS idx_hub_items_zone ON hub_items(zone);',
+    'CREATE INDEX IF NOT EXISTS idx_hub_items_media_type ON hub_items(media_type);',
+    'CREATE INDEX IF NOT EXISTS idx_hub_items_topic ON hub_items(topic_category);',
+    'CREATE INDEX IF NOT EXISTS idx_hub_seasons_status ON hub_seasons(status);',
   ];
 }
 

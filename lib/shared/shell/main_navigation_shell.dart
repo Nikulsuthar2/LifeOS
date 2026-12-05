@@ -8,6 +8,17 @@ import '../../features/tasks/screens/tasks_screen.dart';
 import '../../features/track/habits/screens/habits_screen.dart';
 import '../widgets/quick_action_grid_sheet.dart';
 
+class NavigationTabNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  @override
+  set state(int val) => super.state = val;
+}
+
+final navigationTabIndexProvider =
+    NotifierProvider<NavigationTabNotifier, int>(NavigationTabNotifier.new);
+
 class MainNavigationShell extends ConsumerStatefulWidget {
   const MainNavigationShell({super.key});
 
@@ -16,8 +27,6 @@ class MainNavigationShell extends ConsumerStatefulWidget {
 }
 
 class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
-  int _currentIndex = 0;
-
   final List<Widget> _screens = const [
     DashboardScreen(),
     TasksScreen(),
@@ -28,6 +37,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
 
   @override
   Widget build(BuildContext context) {
+    final currentIndex = ref.watch(navigationTabIndexProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
     final bottomPadding = MediaQuery.of(context).padding.bottom;
@@ -35,7 +45,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     return Scaffold(
       extendBody: true,
       body: IndexedStack(
-        index: _currentIndex,
+        index: currentIndex,
         children: _screens,
       ),
       bottomNavigationBar: ClipRect(
@@ -64,7 +74,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                   icon: Icons.dashboard_outlined,
                   selectedIcon: Icons.dashboard_rounded,
                   label: 'Home',
-                  isSelected: _currentIndex == 0,
+                  isSelected: currentIndex == 0,
                   primary: primary,
                   isDark: isDark,
                 ),
@@ -73,7 +83,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                   icon: Icons.check_circle_outline_rounded,
                   selectedIcon: Icons.check_circle_rounded,
                   label: 'Tasks',
-                  isSelected: _currentIndex == 1,
+                  isSelected: currentIndex == 1,
                   primary: primary,
                   isDark: isDark,
                 ),
@@ -87,7 +97,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                   icon: Icons.bolt_outlined,
                   selectedIcon: Icons.bolt_rounded,
                   label: 'Habits',
-                  isSelected: _currentIndex == 3,
+                  isSelected: currentIndex == 3,
                   primary: primary,
                   isDark: isDark,
                 ),
@@ -96,7 +106,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
                   icon: Icons.more_horiz_rounded,
                   selectedIcon: Icons.more_horiz_rounded,
                   label: 'More',
-                  isSelected: _currentIndex == 4,
+                  isSelected: currentIndex == 4,
                   primary: primary,
                   isDark: isDark,
                 ),
@@ -118,7 +128,7 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
     required bool isDark,
   }) {
     return InkResponse(
-      onTap: () => setState(() => _currentIndex = index),
+      onTap: () => ref.read(navigationTabIndexProvider.notifier).state = index,
       radius: 28,
       highlightShape: BoxShape.rectangle,
       splashColor: primary.withValues(alpha: 0.15),

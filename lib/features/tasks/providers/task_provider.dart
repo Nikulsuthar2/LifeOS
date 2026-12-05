@@ -149,3 +149,9 @@ final todayTaskMetricsProvider = FutureProvider<Map<String, int>>((ref) async {
   return await repo.getTodayTaskMetrics();
 });
 
+final todayRemainingTasksProvider = FutureProvider<List<TaskItem>>((ref) async {
+  final repo = ref.watch(taskRepositoryProvider);
+  final tasks = await repo.getTasks(status: 'today');
+  return tasks.where((t) => !t.isCompleted).toList();
+});
+

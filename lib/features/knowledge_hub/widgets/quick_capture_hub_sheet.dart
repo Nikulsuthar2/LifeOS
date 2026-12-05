@@ -1,0 +1,344 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
+import '../../../core/models/knowledge_hub.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../providers/knowledge_hub_provider.dart';
+import '../repositories/knowledge_hub_repository.dart';
+
+/// 5-Second Capture modal (and editor for existing HubItems).
+class QuickCaptureHubSheet extends ConsumerStatefulWidget {
+  final HubItem? existingItem;
+
+  const QuickCaptureHubSheet({super.key, this.existingItem});
+
+  static Future<void> show(BuildContext context, {HubItem? existingItem}) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => QuickCaptureHubSheet(existingItem: existingItem),
+    );
+  }
+
+  @override
+  ConsumerState<QuickCaptureHubSheet> createState() => _QuickCaptureHubSheetState();
+}
+
+class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
+  final _titleController = TextEditingController();
+  final _urlController = TextEditingController();
+  final _noteController = TextEditingController();
+  final _progressController = TextEditingController();
+  final _tagsController = TextEditingController();
+
+  late HubMediaType _mediaType;
+  String? _topicCategory;
+  bool _showAdvanced = false;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.existingItem;
+    if (item != null) {
+      _titleController.text = item.title;
+      _urlController.text = item.url ?? '';
+      _noteController.text = item.takeawayNote;
+      _progressController.text = item.progress;
+      _tagsController.text = item.tags.join(', ');
+      _mediaType = item.mediaType;
+      _topicCategory = item.topicCategory;
+      _showAdvanced = true;
+    } else {
+      _mediaType = HubMediaType.article;
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _urlController.dispose();
+    _noteController.dispose();
+    _progressController.dispose();
+    _tagsController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a title')),
+      );
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    try {
+      final repo = ref.read(knowledgeHubRepositoryProvider);
+      final tags = _tagsController.text
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+
+      final urlText = _urlController.text.trim();
+      final item = widget.existingItem != null
+          ? widget.existingItem!.copyWith(
+              title: title,
+              url: urlText.isEmpty ? null : urlText,
+              clearUrl: urlText.isEmpty,
+              mediaType: _mediaType,
+              topicCategory: _topicCategory,
+              clearTopicCategory: _topicCategory == null,
+              takeawayNote: _noteController.text.trim(),
+              progress: _progressController.text.trim(),
+              tags: tags,
+              updatedAt: DateTime.now(),
+            )
+          : HubItem(
+              id: const Uuid().v4(),
+              title: title,
+              url: urlText.isEmpty ? null : urlText,
+              mediaType: _mediaType,
+              zone: HubZone.inbox,
+              topicCategory: _topicCategory,
+              takeawayNote: _noteController.text.trim(),
+              progress: _progressController.text.trim(),
+              tags: tags,
+            );
+
+      await repo.upsertItem(item);
+      invalidateKnowledgeHub(ref);
+      if (mounted) Navigator.pop(context);
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+        ? const Color(0xFF141416)
+        : Colors.white;
+    final categoriesAsync = ref.watch(hubTopicCategoriesProvider);
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF161618) : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, bottomInset + AppSpacing.lg),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF333338) : const Color(0xFFD4D4D8),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Icon(Icons.bolt_rounded, color: primary, size: 22),
+                const SizedBox(width: 8),
+                Text(
+                  widget.existingItem == null ? '5-Second Capture (00 Inbox)' : 'Edit Hub Item',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 20),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Title
+            TextField(
+              controller: _titleController,
+              autofocus: widget.existingItem == null,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'Title (e.g., Free 3D textures or DDIA)',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Media Type Pills
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: HubMediaType.values.map((type) {
+                  final isSelected = _mediaType == type;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: InkWell(
+                      onTap: () => setState(() => _mediaType = type),
+                      borderRadius: BorderRadius.circular(10),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? primary
+                              : (isDark ? const Color(0xFF222227) : const Color(0xFFF4F4F6)),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isSelected
+                                ? primary
+                                : (isDark ? const Color(0xFF2E2E34) : const Color(0xFFE4E4E7)),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              type.icon,
+                              size: 14,
+                              color: isSelected ? onPrimary : type.color,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              type.label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: isSelected
+                                    ? onPrimary
+                                    : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Takeaway Note
+            TextField(
+              controller: _noteController,
+              maxLines: 2,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'Takeaway note (e.g., "free 3D textures from IG reel")',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // URL (optional)
+            TextField(
+              controller: _urlController,
+              keyboardType: TextInputType.url,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'URL (optional)',
+                prefixIcon: Icon(Icons.link_rounded, size: 18),
+              ),
+            ),
+
+            // Optional Details toggle
+            if (!_showAdvanced)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _showAdvanced = true),
+                  icon: const Icon(Icons.tune_rounded, size: 16),
+                  label: const Text('Add Topic, Tags or Progress', style: TextStyle(fontSize: 12.5)),
+                ),
+              ),
+
+            if (_showAdvanced) ...[
+              const SizedBox(height: AppSpacing.sm),
+              categoriesAsync.when(
+                data: (cats) => DropdownButtonFormField<String?>(
+                  initialValue: cats.any((c) => c.name == _topicCategory) ? _topicCategory : null,
+                  decoration: const InputDecoration(labelText: 'Topic Category'),
+                  items: [
+                    const DropdownMenuItem<String?>(value: null, child: Text('None')),
+                    ...cats.map((c) => DropdownMenuItem<String?>(value: c.name, child: Text(c.name))),
+                  ],
+                  onChanged: (val) => setState(() => _topicCategory = val),
+                ),
+                loading: () => const SizedBox.shrink(),
+                error: (_, _) => const SizedBox.shrink(),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _progressController,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: const InputDecoration(
+                        hintText: 'Progress (e.g., Ch. 2)',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _tagsController,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: const InputDecoration(
+                        hintText: 'Tags (comma-separated)',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+
+            const SizedBox(height: AppSpacing.md),
+            SizedBox(
+              height: 48,
+              child: FilledButton(
+                onPressed: _isSaving ? null : _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: primary,
+                  foregroundColor: onPrimary,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Text(
+                  widget.existingItem == null ? 'Capture to Inbox' : 'Save Changes',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: onPrimary),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

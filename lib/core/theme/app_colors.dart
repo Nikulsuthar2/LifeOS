@@ -42,16 +42,21 @@ class AppColors {
   static const Color shortBreak = Color(0xFF10B981);
   static const Color longBreak = Color(0xFF0EA5E9);
 
-  // Dark Theme Palette (True Deep Charcoal / Pitch Dark, Zero Bluish Tint)
-  static const Color darkBackground = Color(0xFF09090B); // Pure deep charcoal zinc
-  static const Color darkSurface = Color(0xFF121214); // Deep neutral surface
-  static const Color darkCard = Color(0xFF121214); // Deep neutral card
-  static const Color darkCardElevated = Color(0xFF18181B); // Raised elements, chips, inputs
-  static const Color darkBorder = Color(0xFF27272A); // Hair-line neutral border
-  static const Color darkBorderSubtle = Color(0xFF1E1E22);
-  static const Color darkTextPrimary = Color(0xFFF4F4F5); // Crisp neutral white
-  static const Color darkTextSecondary = Color(0xFFA1A1AA); // Clean neutral zinc gray
-  static const Color darkTextMuted = Color(0xFF71717A); // Subdued muted zinc
+  // Cosmic Midnight Indigo Dark Palette
+  static const Color darkBackground = Color(0xFF0B0B14); // Deep midnight navy-charcoal
+  static const Color darkSurface = Color(0xFF121220); // Elevated indigo-slate surface
+  static const Color darkCard = Color(0xFF161626); // Cosmic card surface
+  static const Color darkCardElevated = Color(0xFF1E1E32); // Raised elements, chips, inputs
+  static const Color darkBorder = Color(0xFF272740); // Subtle indigo-tinted border
+  static const Color darkBorderSubtle = Color(0xFF1E1E33);
+  static const Color darkTextPrimary = Color(0xFFF4F4F8); // Crisp neutral white
+  static const Color darkTextSecondary = Color(0xFFA5A6C2); // Cool muted lavender-gray
+  static const Color darkTextMuted = Color(0xFF717392); // Subdued slate-lavender
+
+  // Cosmic Accent Tokens
+  static const Color cosmicBgTop = Color(0xFF181636);
+  static const Color cosmicIndigo = Color(0xFF6D5DF6);
+  static const Color cosmicIndigoGlow = Color(0xFF8B7CFF);
 
   // Light Theme Palette
   static const Color lightBackground = Color(0xFFFAFAFA);
