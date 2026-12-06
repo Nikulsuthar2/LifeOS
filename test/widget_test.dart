@@ -246,7 +246,7 @@ void main() {
     expect(find.text('Edit Task'), findsOneWidget);
   });
 
-  testWidgets('Pulling down task list expands week bar to month view', (WidgetTester tester) async {
+  testWidgets('Manual button on TasksScreen expands and collapses week bar', (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -261,17 +261,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Initially collapsed (down arrow visible, up arrow not visible)
+    // Initially collapsed (down arrow & Month pill visible)
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+    expect(find.text('Month'), findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsNothing);
 
-    // Pull down on empty state scroll view
-    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 120));
+    // Tap manual Month expand pill
+    await tester.tap(find.text('Month'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Now expanded to month (up arrow visible)
+    // Now expanded to month (up arrow & Week pill visible)
     expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
+    expect(find.text('Week'), findsOneWidget);
   });
 
   testWidgets('HabitCard displays title, frequency, 7 days of week, and action buttons', (WidgetTester tester) async {

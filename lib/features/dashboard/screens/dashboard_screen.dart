@@ -12,6 +12,8 @@ import '../../gamification/widgets/unified_life_score_heatmap_card.dart';
 import '../../learning/providers/roadmap_provider.dart';
 import '../../learning/screens/roadmap_detail_screen.dart';
 import '../../learning/screens/roadmaps_screen.dart';
+import '../../routine/providers/routine_provider.dart';
+import '../../routine/screens/routine_screen.dart';
 import '../../tasks/providers/task_provider.dart';
 import '../../tasks/widgets/task_view_sheet.dart';
 import '../../track/focus/providers/focus_provider.dart';
@@ -61,6 +63,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final activeRoadmapAsync = ref.watch(activeRoadmapSpotlightProvider);
     final allRoadmapsAsync = ref.watch(roadmapsListProvider);
     final habitsListAsync = ref.watch(habitsListProvider);
+    final todayRoutineAsync = ref.watch(todayRoutineBlocksProvider);
 
     final tasksCompleted = taskMetricsAsync.value?['completed'] ?? 0;
     final tasksTotal = taskMetricsAsync.value?['total'] ?? 0;
@@ -175,15 +178,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
 
-                      // 3. Today's Habits Card (Directly after KPI bar, always visible)
-                      _buildHabitsSectionCard(
-                        habitsAsync: habitsListAsync,
-                        primary: primary,
-                        isDark: isDark,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-
-                      // 4. Unified Top Priority Card (Due Today -> Tasks tab)
+                      // 3. Unified Top Priority Card (Due Today -> Tasks tab)
                       _buildTopPrioritySectionCard(
                         prioritiesAsync: topPrioritiesAsync,
                         primary: primary,
@@ -191,7 +186,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
 
-                      // 5. Upcoming Schedule (Remaining incomplete tasks for today)
+                      // 4. Upcoming Schedule (Remaining incomplete tasks for today)
                       _buildUpcomingTasksSectionCard(
                         remainingTasksAsync: remainingTasksAsync,
                         topPriorities: topPrioritiesAsync.value ?? const [],
@@ -199,6 +194,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         isDark: isDark,
                       ),
                       const SizedBox(height: AppSpacing.md),
+                      
+                      // 5. Today's Habits Card (Directly after KPI bar, always visible)
+                      _buildHabitsSectionCard(
+                        habitsAsync: habitsListAsync,
+                        primary: primary,
+                        isDark: isDark,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+
+                      // 5b. Today's Routine Card
+                      todayRoutineAsync.when(
+                        data: (blocks) {
+                          if (blocks.isEmpty) return const SizedBox.shrink();
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                            child: _buildTodayRoutineSectionCard(blocks, primary, isDark),
+                          );
+                        },
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, _) => const SizedBox.shrink(),
+                      ),
 
                       // 6. Unified Learning Progress Card (Shows up to 2 roadmaps; both open RoadmapDetailScreen)
                       activeRoadmapAsync.when(
@@ -1067,6 +1084,104 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               Icons.chevron_right_rounded,
               size: 18,
               color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTodayRoutineSectionCard(
+    List<dynamic> blocks,
+    Color primary,
+    bool isDark,
+  ) {
+    final activeIdx = blocks.indexWhere((b) => b.isNow() as bool);
+    final startIdx = activeIdx >= 0 ? activeIdx : 0;
+    final visible = blocks.skip(startIdx).take(3).toList();
+
+    return CosmicCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildCardHeaderStrip(
+            icon: Icons.schedule_rounded,
+            iconColor: AppColors.warning,
+            title: "Today's Routine",
+            actionLabel: '24h View',
+            actionIcon: Icons.arrow_forward_rounded,
+            onAction: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RoutineScreen()),
+            ),
+            isDark: isDark,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+            child: Column(
+              children: visible.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final b = entry.value;
+                final isNow = b.isNow() as bool;
+                final isLast = idx == visible.length - 1;
+                return Padding(
+                  padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isNow ? AppColors.success : b.color as Color,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 72,
+                        child: Text(
+                          TimeUtils.formatTo12Hour(b.startTime as String),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          b.title as String,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                          ),
+                        ),
+                      ),
+                      if (isNow)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppColors.success.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'NOW',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.success,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              }).toList(),
             ),
           ),
         ],

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/models/journal.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
 import '../providers/journal_provider.dart';
 
 class JournalScreen extends ConsumerStatefulWidget {
@@ -45,7 +46,10 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.softDanger,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -96,68 +100,56 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
           todayEntryAsync.when(
             data: (todayEntry) {
               final isDone = todayEntry != null;
-              return Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? [primary.withValues(alpha: 0.18), const Color(0xFF141418)]
-                        : [primary.withValues(alpha: 0.12), Colors.white],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: primary.withValues(alpha: isDark ? 0.3 : 0.2),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: primary.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Text(
-                          isDone ? _moodEmoji(todayEntry.mood) : '✍️',
-                          style: const TextStyle(fontSize: 22),
+              return CosmicBannerCard(
+                child: InkWell(
+                  onTap: () => _openEntryEditor(existingEntry: todayEntry),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.16),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          isDone ? Icons.check_circle_rounded : Icons.auto_awesome_rounded,
+                          color: primary,
+                          size: 22,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isDone ? 'Today\'s Reflection Logged' : 'Evening Reflection',
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            isDone
-                                ? 'Tap to view or edit today\'s entry'
-                                : 'Take 3 minutes to reflect on wins, lessons & gratitude',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isDone ? 'Today\'s Reflection Logged' : 'Evening Reflection',
+                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            Text(
+                              isDone
+                                  ? 'Mood: ${todayEntry.mood.toUpperCase()} · Tap to review or update'
+                                  : 'Take 3 minutes to reflect on wins, lessons & gratitude',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: () => _openEntryEditor(existingEntry: todayEntry),
-                      child: Text(
-                        isDone ? 'Edit' : 'Start',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: primary),
+                      TextButton(
+                        onPressed: () => _openEntryEditor(existingEntry: todayEntry),
+                        child: Text(
+                          isDone ? 'Edit' : 'Start',
+                          style: TextStyle(fontWeight: FontWeight.w700, color: primary),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             },
@@ -223,20 +215,28 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
 
           const SizedBox(height: 10),
 
-          // Mood filter chips
-          SizedBox(
-            height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                _buildMoodFilterChip('all', 'All', currentMood, primary, isDark),
-                _buildMoodFilterChip('great', '🤩 Great', currentMood, primary, isDark),
-                _buildMoodFilterChip('good', '😊 Good', currentMood, primary, isDark),
-                _buildMoodFilterChip('neutral', '😐 Neutral', currentMood, primary, isDark),
-                _buildMoodFilterChip('low', '😔 Low', currentMood, primary, isDark),
-                _buildMoodFilterChip('bad', '😫 Bad', currentMood, primary, isDark),
-              ],
-            ),
+          // Mood Segmented Tabs
+          CosmicSegmentedTabs<String>(
+            isScrollable: true,
+            items: const ['all', 'great', 'good', 'neutral', 'low', 'bad'],
+            selected: currentMood,
+            labelBuilder: (m) {
+              switch (m) {
+                case 'great':
+                  return '🤩 Great';
+                case 'good':
+                  return '😊 Good';
+                case 'neutral':
+                  return '😐 Neutral';
+                case 'low':
+                  return '😔 Low';
+                case 'bad':
+                  return '😫 Bad';
+                default:
+                  return 'All';
+              }
+            },
+            onSelected: (val) => ref.read(journalMoodFilterProvider.notifier).state = val,
           ),
 
           const SizedBox(height: 16),
@@ -311,29 +311,6 @@ class _JournalScreenState extends ConsumerState<JournalScreen> {
     );
   }
 
-  Widget _buildMoodFilterChip(String moodKey, String label, String currentMood, Color primary, bool isDark) {
-    final isSelected = currentMood == moodKey;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: FilterChip(
-        label: Text(label),
-        selected: isSelected,
-        onSelected: (_) {
-          ref.read(journalMoodFilterProvider.notifier).state = moodKey;
-        },
-        visualDensity: VisualDensity.compact,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
-        selectedColor: primary.withValues(alpha: 0.2),
-        checkmarkColor: primary,
-        labelStyle: TextStyle(
-          fontSize: 11.5,
-          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          color: isSelected ? primary : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-        ),
-      ),
-    );
-  }
-
   static String _moodEmoji(String mood) {
     switch (mood) {
       case 'great':
@@ -378,55 +355,71 @@ class _JournalEntryCard extends StatelessWidget {
         ? DateFormat('EEEE, MMM d, yyyy').format(entryDate)
         : entry.dateStr;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF16161A) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? const Color(0xFF26262C) : const Color(0xFFE5E5EA),
-          width: 0.8,
-        ),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: Date, Mood chip, Actions
-          Row(
-            children: [
-              Text(
-                _JournalScreenState._moodEmoji(entry.mood),
-                style: const TextStyle(fontSize: 18),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  dateDisplay,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: CosmicCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header: Date, Mood badge, Actions
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Center(
+                    child: Text(
+                      _JournalScreenState._moodEmoji(entry.mood),
+                      style: const TextStyle(fontSize: 17),
+                    ),
                   ),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                tooltip: 'Edit',
-                onPressed: onEdit,
-              ),
-              const SizedBox(width: 12),
-              IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.error),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                tooltip: 'Delete',
-                onPressed: onDelete,
-              ),
-            ],
-          ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        dateDisplay,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      Text(
+                        entry.mood.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Edit',
+                  onPressed: onEdit,
+                ),
+                const SizedBox(width: 12),
+                IconButton(
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.softDanger),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  tooltip: 'Delete',
+                  onPressed: onDelete,
+                ),
+              ],
+            ),
 
           const SizedBox(height: 12),
 
@@ -497,7 +490,8 @@ class _JournalEntryCard extends StatelessWidget {
                 );
               }).toList(),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -508,34 +502,45 @@ class _JournalEntryCard extends StatelessWidget {
     required IconData icon,
     required Color color,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 5),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.5,
-                color: color,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCardElevated : const Color(0xFFF6F6FA),
+        borderRadius: BorderRadius.circular(12),
+        border: Border(
+          left: BorderSide(color: color, width: 3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 13, color: color),
+              const SizedBox(width: 5),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.5,
+                  color: color,
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 3),
-        Text(
-          content,
-          style: TextStyle(
-            fontSize: 13.5,
-            height: 1.4,
-            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            content,
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.4,
+              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -739,10 +744,24 @@ class _JournalEditorSheetState extends ConsumerState<_JournalEditorSheet> {
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    ..._tags.map((t) => Chip(
-                          label: Text('#$t', style: const TextStyle(fontSize: 11)),
-                          visualDensity: VisualDensity.compact,
-                          onDeleted: () => setState(() => _tags.remove(t)),
+                    ..._tags.map((t) => InkWell(
+                          onTap: () => setState(() => _tags.remove(t)),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '#$t',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ),
                         )),
                     SizedBox(
                       width: 110,
@@ -780,6 +799,10 @@ class _JournalEditorSheetState extends ConsumerState<_JournalEditorSheet> {
             child: FilledButton(
               onPressed: _isSaving ? null : _save,
               style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                foregroundColor: ThemeData.estimateBrightnessForColor(Theme.of(context).colorScheme.primary) == Brightness.light
+                    ? const Color(0xFF141416)
+                    : Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
               child: const Text('Save Reflection', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),

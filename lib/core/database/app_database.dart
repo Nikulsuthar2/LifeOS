@@ -99,6 +99,15 @@ class AppDatabase {
       await db.execute('ALTER TABLE tasks ADD COLUMN recurrence_end_date TEXT');
     } catch (_) {}
     try {
+      await db.execute('ALTER TABLE tasks ADD COLUMN eisenhower_quadrant TEXT');
+    } catch (_) {}
+    try {
+      await db.execute('ALTER TABLE hub_items ADD COLUMN image_url TEXT');
+    } catch (_) {}
+    try {
+      await db.execute('ALTER TABLE hub_items ADD COLUMN icon_name TEXT');
+    } catch (_) {}
+    try {
       await db.execute('ALTER TABLE habits ADD COLUMN start_date TEXT');
     } catch (_) {}
     try {

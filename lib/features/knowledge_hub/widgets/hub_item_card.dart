@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/models/knowledge_hub.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
 
 class HubItemCard extends StatelessWidget {
   final HubItem item;
@@ -24,33 +24,43 @@ class HubItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return InkWell(
+    return CosmicCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161618) : Colors.white,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7),
-            width: 1,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.network(
+                    item.imageUrl!,
+                    width: 44,
+                    height: 58,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      width: 44,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: item.mediaType.color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(item.resolvedIcon, size: 20, color: item.mediaType.color),
+                    ),
+                  ),
+                )
+              else
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
                     color: item.mediaType.color.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(item.mediaType.icon, size: 18, color: item.mediaType.color),
+                  child: Icon(item.resolvedIcon, size: 19, color: item.mediaType.color),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -110,8 +120,61 @@ class HubItemCard extends StatelessWidget {
                 ),
               ),
             ],
-            if (item.url != null && item.url!.isNotEmpty) ...[
-              const SizedBox(height: 8),
+            if (item.youtubeThumbnailUrl != null) ...[
+              const SizedBox(height: 10),
+              InkWell(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: item.url!));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('YouTube URL copied to clipboard'), duration: Duration(seconds: 1)),
+                  );
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Image.network(
+                          item.youtubeThumbnailUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            color: isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated,
+                            child: const Icon(Icons.play_circle_outline, size: 36),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 28),
+                      ),
+                      Positioned(
+                        left: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.72),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'YouTube Video · Tap to copy link',
+                            style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ] else if (item.url != null && item.url!.isNotEmpty) ...[
+              const SizedBox(height: 10),
               InkWell(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: item.url!));
@@ -119,25 +182,55 @@ class HubItemCard extends StatelessWidget {
                     const SnackBar(content: Text('URL copied to clipboard'), duration: Duration(seconds: 1)),
                   );
                 },
-                borderRadius: BorderRadius.circular(6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.link_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        item.url!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w500,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.darkCardElevated : const Color(0xFFF4F4F6),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.public_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              Uri.tryParse(item.url!)?.host.replaceFirst('www.', '') ?? 'Web Page',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                              ),
+                            ),
+                            Text(
+                              item.url!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.copy_rounded,
+                        size: 14,
+                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -166,7 +259,6 @@ class HubItemCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 

@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/models/bucket_item.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
 import '../providers/bucket_provider.dart';
 import '../repositories/bucket_repository.dart';
 
@@ -56,6 +57,10 @@ class _BucketListScreenState extends ConsumerState<BucketListScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+        ? const Color(0xFF141416)
+        : Colors.white;
     final itemsAsync = ref.watch(bucketListProvider);
     final currentCat = ref.watch(bucketCategoryFilterProvider);
     final currentStatus = ref.watch(bucketStatusFilterProvider);
@@ -89,42 +94,63 @@ class _BucketListScreenState extends ConsumerState<BucketListScreen> {
           // 1. Status Filter Segment
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 4),
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 'all', label: Text('All')),
-                  ButtonSegment(value: 'wishlist', label: Text('Wishlist')),
-                  ButtonSegment(value: 'in_progress', label: Text('In Progress')),
-                  ButtonSegment(value: 'completed', label: Text('Done')),
-                ],
-                selected: {currentStatus},
-                onSelectionChanged: (set) {
-                  ref.read(bucketStatusFilterProvider.notifier).setStatus(set.first);
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 6),
+              child: CosmicSegmentedTabs<String>(
+                items: const ['all', 'wishlist', 'in_progress', 'completed'],
+                selected: currentStatus,
+                labelBuilder: (s) {
+                  switch (s) {
+                    case 'wishlist':
+                      return 'Wishlist';
+                    case 'in_progress':
+                      return 'In Progress';
+                    case 'completed':
+                      return 'Done';
+                    default:
+                      return 'All';
+                  }
                 },
+                onSelected: (val) => ref.read(bucketStatusFilterProvider.notifier).setStatus(val),
               ),
             ),
           ),
 
-          // 2. Category Filter Pills
+          // 2. Category Filter Dropdown
           SliverToBoxAdapter(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 8),
-              child: Row(
-                children: categories.map((cat) {
-                  final isSelected = currentCat == cat['key'];
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: FilterChip(
-                      label: Text(cat['label']!, style: const TextStyle(fontSize: 11)),
-                      selected: isSelected,
-                      onSelected: (_) {
-                        ref.read(bucketCategoryFilterProvider.notifier).setCategory(cat['key']!);
-                      },
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, 10),
+              child: DropdownButtonFormField<String>(
+                initialValue: categories.any((c) => c['key'] == currentCat) ? currentCat : 'all',
+                isDense: true,
+                decoration: InputDecoration(
+                  labelText: 'Category',
+                  prefixIcon: const Icon(Icons.category_outlined, size: 18),
+                  filled: true,
+                  fillColor: isDark ? AppColors.darkCard : Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                     ),
-                  );
-                }).toList(),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                    ),
+                  ),
+                ),
+                items: categories
+                    .map((cat) => DropdownMenuItem(
+                          value: cat['key']!,
+                          child: Text(cat['label']!, style: const TextStyle(fontSize: 13)),
+                        ))
+                    .toList(),
+                onChanged: (val) {
+                  if (val != null) {
+                    ref.read(bucketCategoryFilterProvider.notifier).setCategory(val);
+                  }
+                },
               ),
             ),
           ),
@@ -159,6 +185,10 @@ class _BucketListScreenState extends ConsumerState<BucketListScreen> {
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: primary,
+                            foregroundColor: onPrimary,
+                          ),
                           onPressed: () => _showAddEditDialog(),
                           icon: const Icon(Icons.add_rounded, size: 16),
                           label: const Text('Add Bucket Item'),
@@ -180,193 +210,147 @@ class _BucketListScreenState extends ConsumerState<BucketListScreen> {
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E1E24) : Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: item.isCompleted
-                                  ? const Color(0xFF10B981).withOpacity(0.4)
-                                  : (isDark ? const Color(0xFF2C2C34) : const Color(0xFFECECF0)),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Column(
+                        child: CosmicCard(
+                          onTap: () => _showAddEditDialog(item: item),
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.all(7),
-                                    decoration: BoxDecoration(
-                                      color: catColor.withOpacity(0.15),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(icon, color: catColor, size: 16),
+                              // Leading completion/category tile
+                              InkWell(
+                                onTap: () async {
+                                  final next = item.isCompleted ? 'wishlist' : 'completed';
+                                  await ref.read(bucketRepositoryProvider).setStatus(item.id, next);
+                                  ref.invalidate(bucketListProvider);
+                                },
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  width: 42,
+                                  height: 42,
+                                  decoration: BoxDecoration(
+                                    color: item.isCompleted
+                                        ? AppColors.success.withValues(alpha: 0.16)
+                                        : catColor.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: catColor.withOpacity(0.12),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      item.categoryDisplay.toUpperCase(),
-                                      style: TextStyle(
-                                        color: catColor,
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  // Status Chip
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: item.status == 'completed'
-                                          ? const Color(0xFF10B981).withOpacity(0.15)
-                                          : (item.status == 'in_progress'
-                                              ? const Color(0xFF3B82F6).withOpacity(0.15)
-                                              : (isDark ? const Color(0xFF2A2A30) : const Color(0xFFECECF0))),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      item.status == 'completed'
-                                          ? 'COMPLETED'
-                                          : (item.status == 'in_progress' ? 'IN PROGRESS' : 'WISHLIST'),
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: item.status == 'completed'
-                                            ? const Color(0xFF10B981)
-                                            : (item.status == 'in_progress'
-                                                ? const Color(0xFF3B82F6)
-                                                : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)),
-                                      ),
-                                    ),
-                                  ),
-                                  PopupMenuButton<String>(
-                                    icon: const Icon(Icons.more_vert_rounded, size: 18),
-                                    onSelected: (val) async {
-                                      if (val == 'delete') {
-                                        await ref.read(bucketRepositoryProvider).deleteBucketItem(item.id);
-                                        ref.invalidate(bucketListProvider);
-                                      } else if (val == 'edit') {
-                                        _showAddEditDialog(item: item);
-                                      } else {
-                                        await ref.read(bucketRepositoryProvider).setStatus(item.id, val);
-                                        ref.invalidate(bucketListProvider);
-                                      }
-                                    },
-                                    itemBuilder: (ctx) => [
-                                      const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                                      if (item.status != 'in_progress')
-                                        const PopupMenuItem(value: 'in_progress', child: Text('Mark In Progress')),
-                                      if (item.status != 'completed')
-                                        const PopupMenuItem(value: 'completed', child: Text('Mark Completed')),
-                                      if (item.status != 'wishlist')
-                                        const PopupMenuItem(value: 'wishlist', child: Text('Move to Wishlist')),
-                                      const PopupMenuDivider(),
-                                      const PopupMenuItem(
-                                        value: 'delete',
-                                        child: Text('Delete', style: TextStyle(color: Colors.red)),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  IconButton(
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    icon: Icon(
-                                      item.isCompleted ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                                      color: item.isCompleted ? const Color(0xFF10B981) : Colors.grey,
-                                      size: 20,
-                                    ),
-                                    onPressed: () async {
-                                      final next = item.isCompleted ? 'wishlist' : 'completed';
-                                      await ref.read(bucketRepositoryProvider).setStatus(item.id, next);
-                                      ref.invalidate(bucketListProvider);
-                                    },
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      item.title,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        decoration: item.isCompleted ? TextDecoration.lineThrough : null,
-                                        color: item.isCompleted
-                                            ? (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)
-                                            : null,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (item.notes != null && item.notes!.isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 28),
-                                  child: Text(
-                                    item.notes!,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
+                                  child: Icon(
+                                    item.isCompleted ? Icons.check_rounded : icon,
+                                    color: item.isCompleted ? AppColors.success : catColor,
+                                    size: 20,
                                   ),
                                 ),
-                              ],
-                              const SizedBox(height: 8),
-                              // Rating & Target Date
-                              Padding(
-                                padding: const EdgeInsets.only(left: 28),
-                                child: Row(
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // 5-Star Rating
                                     Row(
-                                      children: List.generate(5, (starIdx) {
-                                        final curRating = item.rating ?? 0.0;
-                                        final isLit = starIdx < curRating;
-                                        return InkWell(
-                                          onTap: () async {
-                                            final newRating = (starIdx + 1).toDouble();
-                                            await ref.read(bucketRepositoryProvider).setRating(item.id, newRating);
-                                            ref.invalidate(bucketListProvider);
-                                          },
-                                          child: Icon(
-                                            isLit ? Icons.star_rounded : Icons.star_outline_rounded,
-                                            size: 16,
-                                            color: isLit ? const Color(0xFFF59E0B) : Colors.grey.shade600,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            item.title,
+                                            style: TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w700,
+                                              decoration: item.isCompleted ? TextDecoration.lineThrough : null,
+                                              color: item.isCompleted
+                                                  ? (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)
+                                                  : null,
+                                            ),
                                           ),
-                                        );
-                                      }),
-                                    ),
-                                    const Spacer(),
-                                    if (item.targetDate != null && item.targetDate!.isNotEmpty) ...[
-                                      Icon(
-                                        Icons.calendar_today_rounded,
-                                        size: 11,
-                                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        item.targetDate!,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                                         ),
+                                        PopupMenuButton<String>(
+                                          icon: const Icon(Icons.more_vert_rounded, size: 18),
+                                          padding: EdgeInsets.zero,
+                                          onSelected: (val) async {
+                                            if (val == 'delete') {
+                                              await ref.read(bucketRepositoryProvider).deleteBucketItem(item.id);
+                                              ref.invalidate(bucketListProvider);
+                                            } else if (val == 'edit') {
+                                              _showAddEditDialog(item: item);
+                                            } else {
+                                              await ref.read(bucketRepositoryProvider).setStatus(item.id, val);
+                                              ref.invalidate(bucketListProvider);
+                                            }
+                                          },
+                                          itemBuilder: (ctx) => [
+                                            const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                                            if (item.status != 'in_progress')
+                                              const PopupMenuItem(value: 'in_progress', child: Text('Mark In Progress')),
+                                            if (item.status != 'completed')
+                                              const PopupMenuItem(value: 'completed', child: Text('Mark Completed')),
+                                            if (item.status != 'wishlist')
+                                              const PopupMenuItem(value: 'wishlist', child: Text('Move to Wishlist')),
+                                            const PopupMenuDivider(),
+                                            const PopupMenuItem(
+                                              value: 'delete',
+                                              child: Text('Delete', style: TextStyle(color: AppColors.softDanger)),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    if (item.notes != null && item.notes!.isNotEmpty) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        item.notes!,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ],
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: catColor.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            item.categoryDisplay,
+                                            style: TextStyle(
+                                              color: catColor,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Row(
+                                          children: List.generate(5, (starIdx) {
+                                            final curRating = item.rating ?? 0.0;
+                                            final isLit = starIdx < curRating;
+                                            return InkWell(
+                                              onTap: () async {
+                                                final newRating = (starIdx + 1).toDouble();
+                                                await ref.read(bucketRepositoryProvider).setRating(item.id, newRating);
+                                                ref.invalidate(bucketListProvider);
+                                              },
+                                              child: Icon(
+                                                isLit ? Icons.star_rounded : Icons.star_outline_rounded,
+                                                size: 15,
+                                                color: isLit ? const Color(0xFFF59E0B) : Colors.grey.shade600,
+                                              ),
+                                            );
+                                          }),
+                                        ),
+                                        const Spacer(),
+                                        if (item.targetDate != null && item.targetDate!.isNotEmpty)
+                                          Text(
+                                            item.targetDate!,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ],
                                 ),
                               ),
@@ -390,6 +374,8 @@ class _BucketListScreenState extends ConsumerState<BucketListScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: primary,
+        foregroundColor: onPrimary,
         onPressed: () => _showAddEditDialog(),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add Item'),
@@ -497,6 +483,12 @@ class _BucketListScreenState extends ConsumerState<BucketListScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.primary,
+                foregroundColor: ThemeData.estimateBrightnessForColor(Theme.of(ctx).colorScheme.primary) == Brightness.light
+                    ? const Color(0xFF141416)
+                    : Colors.white,
+              ),
               onPressed: () async {
                 final title = titleCtrl.text.trim();
                 if (title.isEmpty) return;

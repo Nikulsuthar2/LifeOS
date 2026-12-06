@@ -20,6 +20,11 @@ class SkillDomainFilterNotifier extends Notifier<String> {
 
 final skillDomainFilterProvider = NotifierProvider<SkillDomainFilterNotifier, String>(SkillDomainFilterNotifier.new);
 
+final allSkillsProvider = FutureProvider<List<PolymathSkill>>((ref) async {
+  final repo = ref.watch(skillRepositoryProvider);
+  return await repo.getSkills(status: 'all', domain: 'All');
+});
+
 final skillsListProvider = FutureProvider<List<PolymathSkill>>((ref) async {
   final repo = ref.watch(skillRepositoryProvider);
   final status = ref.watch(skillStatusFilterProvider);

@@ -53,16 +53,16 @@ class TaskCard extends ConsumerWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: AnimatedContainer(
             duration: AppDurations.fast,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF151518) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
+              color: isDark ? AppColors.darkCard : Colors.white,
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: isDark ? const Color(0xFF24242A) : const Color(0xFFE6E6EA),
-                width: 0.8,
+                color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE6E6EA),
+                width: 1,
               ),
               boxShadow: [
                 BoxShadow(

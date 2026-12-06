@@ -111,5 +111,10 @@ class FocusRepository {
     );
     return rows.map((r) => FocusSession.fromMap(r)).toList();
   }
+
+  Future<void> deleteFocusSession(String id) async {
+    final db = await _db;
+    await db.delete('focus_sessions', where: 'id = ?', whereArgs: [id]);
+  }
 }
 

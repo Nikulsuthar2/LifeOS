@@ -245,7 +245,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
         centerTitle: true,
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, size: 22, color: AppColors.urgent),
+            icon: const Icon(Icons.delete_outline_rounded, size: 22, color: AppColors.softDanger),
             tooltip: 'Delete Task',
             onPressed: _deleteTask,
           ),

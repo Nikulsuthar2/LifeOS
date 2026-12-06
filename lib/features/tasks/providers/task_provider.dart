@@ -155,3 +155,18 @@ final todayRemainingTasksProvider = FutureProvider<List<TaskItem>>((ref) async {
   return tasks.where((t) => !t.isCompleted).toList();
 });
 
+final selectedDateTaskMetricsProvider = FutureProvider<Map<String, int>>((ref) async {
+  final repo = ref.watch(taskRepositoryProvider);
+  final selectedDate = ref.watch(selectedTaskDateProvider);
+  ref.watch(tasksListProvider);
+  final allTasks = await repo.getTasksForDate(selectedDate, filter: 'all');
+  final completed = allTasks.where((t) => t.isCompleted).length;
+  return {'completed': completed, 'total': allTasks.length};
+});
+
+final allPendingTasksProvider = FutureProvider<List<TaskItem>>((ref) async {
+  final repo = ref.watch(taskRepositoryProvider);
+  ref.watch(tasksListProvider);
+  return await repo.getTasks(status: 'pending');
+});
+

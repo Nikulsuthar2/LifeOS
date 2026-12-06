@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/models/note.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
 import '../providers/note_provider.dart';
 import '../repositories/note_repository.dart';
 import 'note_edit_screen.dart';
@@ -106,34 +107,15 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
             ),
           ),
 
-          // 2. Folder Filter Chips
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              children: ['All', 'General', 'Tech', 'Philosophy', 'Ideas', 'Projects'].map((folder) {
-                final isSelected = selectedFolder == folder;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(folder),
-                    selected: isSelected,
-                    onSelected: (_) {
-                      ref.read(selectedNoteFolderProvider.notifier).state = folder;
-                    },
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
-                    visualDensity: VisualDensity.compact,
-                    selectedColor: primary.withValues(alpha: 0.2),
-                    checkmarkColor: primary,
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? primary : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                    ),
-                  ),
-                );
-              }).toList(),
+          // 2. Segmented Folder Bar (replaces FilterChips)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            child: CosmicSegmentedTabs<String>(
+              isScrollable: true,
+              items: const ['All', 'General', 'Tech', 'Philosophy', 'Ideas', 'Projects'],
+              selected: selectedFolder,
+              labelBuilder: (f) => f,
+              onSelected: (f) => ref.read(selectedNoteFolderProvider.notifier).state = f,
             ),
           ),
           const SizedBox(height: 8),
@@ -244,22 +226,11 @@ class _NoteCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: isDark ? const Color(0xFF16161A) : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: () => NoteEditScreen.open(context, note: note),
-          borderRadius: BorderRadius.circular(14),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isDark ? const Color(0xFF26262C) : const Color(0xFFE6E6EC),
-                width: 0.8,
-              ),
-            ),
-            child: Column(
+      child: CosmicCard(
+        padding: const EdgeInsets.all(14),
+        borderRadius: 16,
+        onTap: () => NoteEditScreen.open(context, note: note),
+        child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -346,8 +317,6 @@ class _NoteCard extends ConsumerWidget {
                 ),
               ],
             ),
-          ),
-        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/models/skill.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
 import '../providers/skill_provider.dart';
 import '../repositories/skill_repository.dart';
 
@@ -45,6 +46,11 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+        ? const Color(0xFF141416)
+        : Colors.white;
+    final allSkillsAsync = ref.watch(allSkillsProvider);
     final skillsAsync = ref.watch(skillsListProvider);
     final domainsAsync = ref.watch(skillDomainsProvider);
     final activeStatus = ref.watch(skillStatusFilterProvider);
@@ -71,28 +77,13 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 8),
-              child: skillsAsync.when(
+              child: allSkillsAsync.when(
                 data: (skills) {
                   final activeCount = skills.where((s) => s.status == 'active').length;
                   final queuedCount = skills.where((s) => s.status == 'queued').length;
                   final masteredCount = skills.where((s) => s.status == 'mastered').length;
 
-                  return Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: isDark
-                            ? [const Color(0xFF1E1E28), const Color(0xFF161620)]
-                            : [const Color(0xFFF5F3FF), const Color(0xFFEDE9FE)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xFF8B5CF6).withOpacity(0.3),
-                        width: 1,
-                      ),
-                    ),
+                  return CosmicCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -101,10 +92,10 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF8B5CF6).withOpacity(0.18),
+                                color: primary.withValues(alpha: 0.14),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.hub_rounded, color: Color(0xFF8B5CF6), size: 20),
+                              child: Icon(Icons.hub_rounded, color: primary, size: 20),
                             ),
                             const SizedBox(width: 10),
                             const Text(
@@ -117,7 +108,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
-                            _buildSummaryCol('ACTIVE', '$activeCount', const Color(0xFF6366F1)),
+                            _buildSummaryCol('ACTIVE', '$activeCount', primary),
                             _buildSummaryCol('QUEUED', '$queuedCount', const Color(0xFFF59E0B)),
                             _buildSummaryCol('MASTERED', '$masteredCount', const Color(0xFF10B981)),
                           ],
@@ -136,44 +127,65 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 6),
-              child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(value: 'all', label: Text('All')),
-                  ButtonSegment(value: 'active', label: Text('Active')),
-                  ButtonSegment(value: 'queued', label: Text('Queued')),
-                  ButtonSegment(value: 'mastered', label: Text('Mastered')),
-                ],
-                selected: {activeStatus},
-                onSelectionChanged: (set) {
-                  ref.read(skillStatusFilterProvider.notifier).setStatus(set.first);
+              child: CosmicSegmentedTabs<String>(
+                items: const ['all', 'active', 'queued', 'mastered'],
+                selected: activeStatus,
+                labelBuilder: (s) {
+                  switch (s) {
+                    case 'active':
+                      return 'Active';
+                    case 'queued':
+                      return 'Queued';
+                    case 'mastered':
+                      return 'Mastered';
+                    default:
+                      return 'All';
+                  }
+                },
+                onSelected: (val) {
+                  ref.read(skillStatusFilterProvider.notifier).setStatus(val);
                 },
               ),
             ),
           ),
 
-          // 3. Domain Filter Chips
+          // 3. Domain Filter Dropdown
           SliverToBoxAdapter(
             child: domainsAsync.when(
               data: (domains) {
                 final allDomains = ['All', ...domains];
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 8),
-                  child: Row(
-                    children: allDomains.map((d) {
-                      final isSelected = activeDomain == d;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
-                          label: Text(d, style: const TextStyle(fontSize: 11)),
-                          selected: isSelected,
-                          onSelected: (_) {
-                            ref.read(skillDomainFilterProvider.notifier).setDomain(d);
-                          },
+                final currentDomain = allDomains.contains(activeDomain) ? activeDomain : 'All';
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 6),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: currentDomain,
+                    isDense: true,
+                    decoration: InputDecoration(
+                      labelText: 'Filter by Domain',
+                      prefixIcon: const Icon(Icons.category_outlined, size: 18),
+                      filled: true,
+                      fillColor: isDark ? AppColors.darkCard : Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                         ),
-                      );
-                    }).toList(),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                        ),
+                      ),
+                    ),
+                    items: allDomains
+                        .map((d) => DropdownMenuItem(value: d, child: Text(d, style: const TextStyle(fontSize: 13))))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        ref.read(skillDomainFilterProvider.notifier).setDomain(val);
+                      }
+                    },
                   ),
                 );
               },
@@ -212,6 +224,10 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                         ),
                         const SizedBox(height: 16),
                         FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: primary,
+                            foregroundColor: onPrimary,
+                          ),
                           onPressed: () => _showAddEditSkillDialog(),
                           icon: const Icon(Icons.add_rounded, size: 16),
                           label: const Text('Add First Skill'),
@@ -232,16 +248,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12),
-                        child: Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E1E24) : Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isDark ? const Color(0xFF2C2C34) : const Color(0xFFECECF0),
-                              width: 0.8,
-                            ),
-                          ),
+                        child: CosmicCard(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -288,12 +295,14 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                                     onSelected: (val) async {
                                       if (val == 'delete') {
                                         await ref.read(skillRepositoryProvider).deleteSkill(skill.id);
+                                        ref.invalidate(allSkillsProvider);
                                         ref.invalidate(skillsListProvider);
                                         ref.invalidate(skillDomainsProvider);
                                       } else if (val == 'edit') {
                                         _showAddEditSkillDialog(skill: skill);
                                       } else {
                                         await ref.read(skillRepositoryProvider).setSkillStatus(skill.id, val);
+                                        ref.invalidate(allSkillsProvider);
                                         ref.invalidate(skillsListProvider);
                                       }
                                     },
@@ -308,7 +317,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                                       const PopupMenuDivider(),
                                       const PopupMenuItem(
                                         value: 'delete',
-                                        child: Text('Delete', style: TextStyle(color: Colors.red)),
+                                        child: Text('Delete', style: TextStyle(color: AppColors.softDanger)),
                                       ),
                                     ],
                                   ),
@@ -371,6 +380,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                                     label: const Text('+25 XP Practice', style: TextStyle(fontSize: 11)),
                                     onPressed: () async {
                                       await ref.read(skillRepositoryProvider).addPracticeXp(skill.id, 25);
+                                      ref.invalidate(allSkillsProvider);
                                       ref.invalidate(skillsListProvider);
                                     },
                                   ),
@@ -396,6 +406,8 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: primary,
+        foregroundColor: onPrimary,
         onPressed: () => _showAddEditSkillDialog(),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add Skill'),
@@ -497,6 +509,12 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.primary,
+                foregroundColor: ThemeData.estimateBrightnessForColor(Theme.of(ctx).colorScheme.primary) == Brightness.light
+                    ? const Color(0xFF141416)
+                    : Colors.white,
+              ),
               onPressed: () async {
                 final title = titleCtrl.text.trim();
                 if (title.isEmpty) return;
@@ -514,6 +532,7 @@ class _SkillsScreenState extends ConsumerState<SkillsScreen> {
                 );
 
                 await ref.read(skillRepositoryProvider).saveSkill(newSkill);
+                ref.invalidate(allSkillsProvider);
                 ref.invalidate(skillsListProvider);
                 ref.invalidate(skillDomainsProvider);
                 if (ctx.mounted) Navigator.pop(ctx);

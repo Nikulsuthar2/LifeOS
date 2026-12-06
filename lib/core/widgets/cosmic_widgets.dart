@@ -465,3 +465,80 @@ class CosmicFilterPills<T> extends StatelessWidget {
     );
   }
 }
+
+/// Sleek inset segmented tab bar (replaces individual chip buttons).
+class CosmicSegmentedTabs<T> extends StatelessWidget {
+  final List<T> items;
+  final T selected;
+  final String Function(T) labelBuilder;
+  final ValueChanged<T> onSelected;
+  final bool isScrollable;
+
+  const CosmicSegmentedTabs({
+    super.key,
+    required this.items,
+    required this.selected,
+    required this.labelBuilder,
+    required this.onSelected,
+    this.isScrollable = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+        ? const Color(0xFF141416)
+        : Colors.white;
+
+    Widget buildTab(T item) {
+      final isSelected = item == selected;
+      return InkWell(
+        onTap: () => onSelected(item),
+        borderRadius: BorderRadius.circular(10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: isSelected ? primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            labelBuilder(item),
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              color: isSelected
+                  ? onPrimary
+                  : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkCard : const Color(0xFFF2F2F7),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.08) : AppColors.lightBorder,
+        ),
+      ),
+      child: isScrollable
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: items.map((item) => buildTab(item)).toList(),
+              ),
+            )
+          : Row(
+              children: items.map((item) => Expanded(child: buildTab(item))).toList(),
+            ),
+    );
+  }
+}

@@ -19,6 +19,7 @@ class DatabaseSchema {
       recurrence TEXT DEFAULT 'none',
       end_date TEXT,
       recurrence_end_date TEXT,
+      eisenhower_quadrant TEXT,
       completed_at TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
@@ -413,6 +414,8 @@ class DatabaseSchema {
       id TEXT PRIMARY KEY,
       title TEXT NOT NULL,
       url TEXT,
+      image_url TEXT,
+      icon_name TEXT,
       media_type TEXT NOT NULL,
       zone TEXT NOT NULL DEFAULT 'inbox',
       energy_mode TEXT,

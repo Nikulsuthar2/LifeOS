@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+import '../../../core/models/knowledge_hub.dart';
 import '../../../core/models/roadmap.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
+import '../../knowledge_hub/providers/knowledge_hub_provider.dart';
 import '../providers/roadmap_provider.dart';
 import '../../tasks/providers/task_provider.dart';
 import '../../track/focus/providers/focus_provider.dart';
@@ -108,6 +112,234 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
         ),
       );
     }
+  }
+
+  void _showEditTopicDialog() {
+    final titleCtrl = TextEditingController(text: _topic.title);
+    final descCtrl = TextEditingController(text: _topic.description);
+    double estHours = _topic.estimatedHours;
+    const hourOptions = [1.0, 2.0, 4.0, 6.0, 8.0, 12.0, 20.0];
+    if (!hourOptions.contains(estHours)) estHours = 4.0;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final primary = Theme.of(ctx).colorScheme.primary;
+          final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+              ? const Color(0xFF141416)
+              : Colors.white;
+          return AlertDialog(
+            title: const Text('Edit Topic'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Topic Title'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: descCtrl,
+                  decoration: const InputDecoration(labelText: 'Description'),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<double>(
+                  initialValue: estHours,
+                  decoration: const InputDecoration(labelText: 'Estimated Hours'),
+                  items: hourOptions
+                      .map((h) => DropdownMenuItem(value: h, child: Text('$h hours')))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) setDialogState(() => estHours = val);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: primary, foregroundColor: onPrimary),
+                onPressed: () async {
+                  final title = titleCtrl.text.trim();
+                  if (title.isEmpty) return;
+                  final updated = _topic.copyWith(
+                    title: title,
+                    description: descCtrl.text.trim(),
+                    estimatedHours: estHours,
+                  );
+                  await ref.read(roadmapRepositoryProvider).updateTopic(updated);
+                  setState(() => _topic = updated);
+                  ref.invalidate(roadmapsListProvider);
+                  ref.invalidate(activeRoadmapSpotlightProvider);
+                  if (dialogCtx.mounted) Navigator.pop(dialogCtx);
+                },
+                child: const Text('Save'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  String _mapHubMediaToResourceType(HubMediaType mediaType) {
+    switch (mediaType) {
+      case HubMediaType.video:
+      case HubMediaType.reel:
+        return 'video';
+      case HubMediaType.book:
+        return 'book';
+      case HubMediaType.article:
+        return 'doc';
+      case HubMediaType.tool:
+      case HubMediaType.project:
+        return 'url';
+    }
+  }
+
+  void _showImportFromHubSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: isDark ? AppColors.darkCard : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.65,
+          maxChildSize: 0.9,
+          builder: (_, scrollCtrl) {
+            return Consumer(
+              builder: (context, ref, _) {
+                final hubAsync = ref.watch(allHubItemsProvider);
+                return Column(
+                  children: [
+                    const SizedBox(height: 12),
+                    Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 14, AppSpacing.lg, 8),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.auto_stories_outlined, size: 20),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Import from Knowledge Hub',
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close, size: 20),
+                            onPressed: () => Navigator.pop(sheetCtx),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: hubAsync.when(
+                        loading: () => const Center(child: CircularProgressIndicator()),
+                        error: (e, _) => Center(child: Text('Error: $e')),
+                        data: (items) {
+                          if (items.isEmpty) {
+                            return const Center(
+                              child: Padding(
+                                padding: EdgeInsets.all(24),
+                                child: Text(
+                                  'No items in Knowledge Hub yet. Capture books, videos, or links there first.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            );
+                          }
+                          return ListView.builder(
+                            controller: scrollCtrl,
+                            padding: const EdgeInsets.all(AppSpacing.lg),
+                            itemCount: items.length,
+                            itemBuilder: (_, idx) {
+                              final item = items[idx];
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: CosmicCard(
+                                  padding: const EdgeInsets.all(12),
+                                  onTap: () async {
+                                    final res = TopicResource(
+                                      id: const Uuid().v4(),
+                                      topicId: _topic.id,
+                                      title: item.title,
+                                      resourceType: _mapHubMediaToResourceType(item.mediaType),
+                                      url: item.url ?? '',
+                                      notes: item.takeawayNote,
+                                    );
+                                    await ref.read(roadmapRepositoryProvider).insertResource(res);
+                                    setState(() {
+                                      _topic = _topic.copyWith(resources: [..._topic.resources, res]);
+                                    });
+                                    ref.invalidate(roadmapsListProvider);
+                                    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                                  },
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: item.mediaType.color.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Icon(item.resolvedIcon, size: 18, color: item.mediaType.color),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                                            ),
+                                            Text(
+                                              item.mediaType.label,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Icon(Icons.add_circle_outline, size: 20),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+      },
+    );
   }
 
   void _showAddLessonDialog() {
@@ -222,28 +454,32 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+        ? const Color(0xFF141416)
+        : Colors.white;
     final statusColor = _getStatusColor(_topic.status);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.roadmapTitle, style: const TextStyle(fontSize: 16)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            tooltip: 'Edit Topic',
+            onPressed: _showEditTopicDialog,
+          ),
+        ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Status and Topic Title Header
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                ),
-              ),
+            CosmicCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -393,8 +629,8 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
                     icon: const Icon(Icons.add_task, size: 18),
                     label: const Text('Study Today'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: primary,
+                      foregroundColor: onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -497,6 +733,20 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
                           ),
                         ),
                       ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.softDanger),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () async {
+                          await ref.read(roadmapRepositoryProvider).deleteLesson(lesson.id);
+                          setState(() {
+                            _topic = _topic.copyWith(
+                              lessons: _topic.lessons.where((l) => l.id != lesson.id).toList(),
+                            );
+                          });
+                          ref.invalidate(roadmapsListProvider);
+                        },
+                      ),
                     ],
                   ),
                 );
@@ -505,18 +755,24 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
 
             // Resources Section
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Learning Resources (${_topic.resources.length})',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                Expanded(
+                  child: Text(
+                    'Learning Resources (${_topic.resources.length})',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                    ),
                   ),
                 ),
+                TextButton.icon(
+                  onPressed: _showImportFromHubSheet,
+                  icon: const Icon(Icons.auto_stories_outlined, size: 16),
+                  label: const Text('From Hub', style: TextStyle(fontSize: 12)),
+                ),
                 IconButton(
-                  icon: const Icon(Icons.add, size: 20, color: AppColors.primaryLight),
+                  icon: Icon(Icons.add, size: 20, color: primary),
                   onPressed: _showAddResourceDialog,
                   tooltip: 'Add Resource',
                 ),
@@ -605,6 +861,20 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
                             ],
                           ],
                         ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.softDanger),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                        onPressed: () async {
+                          await ref.read(roadmapRepositoryProvider).deleteResource(res.id);
+                          setState(() {
+                            _topic = _topic.copyWith(
+                              resources: _topic.resources.where((r) => r.id != res.id).toList(),
+                            );
+                          });
+                          ref.invalidate(roadmapsListProvider);
+                        },
                       ),
                     ],
                   ),

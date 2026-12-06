@@ -75,6 +75,42 @@ class _TaskViewSheetState extends ConsumerState<TaskViewSheet> {
     ref.invalidate(calendarTasksProvider);
   }
 
+  Future<void> _deleteTask() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Task?'),
+        content: Text('Delete "${_task.title}"? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.softDanger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      final repo = ref.read(taskRepositoryProvider);
+      await repo.deleteTask(_task.id);
+      ref.invalidate(tasksListProvider);
+      ref.invalidate(calendarTasksProvider);
+      ref.invalidate(weekTaskDatesProvider);
+      ref.invalidate(topPrioritiesProvider);
+      ref.invalidate(todayRemainingTasksProvider);
+      ref.invalidate(todayTaskMetricsProvider);
+      if (mounted) Navigator.pop(context);
+    }
+  }
+
   Color _getPriorityColor(TaskPriority priority) {
     switch (priority) {
       case TaskPriority.urgent:
@@ -100,7 +136,7 @@ class _TaskViewSheetState extends ConsumerState<TaskViewSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.88,
       ),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161619) : Colors.white,
+        color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         border: Border(
           top: BorderSide(
@@ -201,11 +237,22 @@ class _TaskViewSheetState extends ConsumerState<TaskViewSheet> {
                   const Spacer(),
 
                   IconButton.filledTonal(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                    tooltip: 'Delete Task',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _deleteTask,
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.softDanger.withValues(alpha: 0.14),
+                      foregroundColor: AppColors.softDanger,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
                     icon: const Icon(Icons.close_rounded, size: 18),
                     visualDensity: VisualDensity.compact,
                     onPressed: () => Navigator.pop(context),
                     style: IconButton.styleFrom(
-                      backgroundColor: isDark ? const Color(0xFF222226) : const Color(0xFFF0F0F4),
+                      backgroundColor: isDark ? AppColors.darkCardElevated : const Color(0xFFF0F0F4),
                       foregroundColor: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
                     ),
                   ),

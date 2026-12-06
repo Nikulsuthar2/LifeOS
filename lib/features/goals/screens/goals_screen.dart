@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/models/goal_project.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
 import '../providers/goal_provider.dart';
 
 class GoalsScreen extends ConsumerStatefulWidget {
@@ -188,35 +189,17 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
       ),
       body: Column(
         children: [
-          // Category chips
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              children: ['All', 'Career', 'Health', 'Finance', 'Learning', 'Personal', 'Creativity'].map((cat) {
-                final isSelected = _selectedCategory == cat;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(cat),
-                    selected: isSelected,
-                    onSelected: (_) => setState(() => _selectedCategory = cat),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.pill)),
-                    visualDensity: VisualDensity.compact,
-                    selectedColor: primary.withValues(alpha: 0.2),
-                    checkmarkColor: primary,
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                      color: isSelected ? primary : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
-                    ),
-                  ),
-                );
-              }).toList(),
+          // Segmented Category Bar (replaces FilterChips)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, 8),
+            child: CosmicSegmentedTabs<String>(
+              isScrollable: true,
+              items: const ['All', 'Career', 'Health', 'Finance', 'Learning', 'Personal', 'Creativity'],
+              selected: _selectedCategory,
+              labelBuilder: (c) => c,
+              onSelected: (c) => setState(() => _selectedCategory = c),
             ),
           ),
-          const SizedBox(height: 8),
 
           // Goals list
           Expanded(
@@ -265,18 +248,11 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                     final goal = filtered[index];
                     final progress = goal.progressPercentage;
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF16161A) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark ? const Color(0xFF26262C) : const Color(0xFFE5E5EA),
-                          width: 0.8,
-                        ),
-                      ),
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: CosmicCard(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Header: Category, Target Date, Actions
@@ -321,7 +297,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                               ),
                               const SizedBox(width: 10),
                               IconButton(
-                                icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.error),
+                                icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.softDanger),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(),
                                 tooltip: 'Delete',
@@ -462,8 +438,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                           }),
                         ],
                       ),
-                    );
-                  },
+                    ),
+                  );
+                },
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),

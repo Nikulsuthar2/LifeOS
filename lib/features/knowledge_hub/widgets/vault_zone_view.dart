@@ -70,9 +70,6 @@ class _VaultZoneViewState extends ConsumerState<VaultZoneView> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
-    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
-        ? const Color(0xFF141416)
-        : Colors.white;
 
     final categoriesAsync = ref.watch(hubTopicCategoriesProvider);
     final vaultAsync = ref.watch(vaultHubItemsProvider);
@@ -104,68 +101,86 @@ class _VaultZoneViewState extends ConsumerState<VaultZoneView> {
           ),
         ),
 
-        // Topic Categories Chips + Add Category
-        SizedBox(
-          height: 40,
-          child: categoriesAsync.when(
-            loading: () => const SizedBox.shrink(),
-            error: (_, _) => const SizedBox.shrink(),
-            data: (cats) => ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              children: [
-                _buildFilterChip(
-                  label: 'All Topics',
-                  isSelected: selectedTopic == 'All',
-                  onTap: () => ref.read(vaultTopicFilterProvider.notifier).state = 'All',
-                  primary: primary,
-                  onPrimary: onPrimary,
-                  isDark: isDark,
-                ),
-                ...cats.map((c) => _buildFilterChip(
-                      label: c.name,
-                      isSelected: selectedTopic == c.name,
-                      onTap: () => ref.read(vaultTopicFilterProvider.notifier).state = c.name,
-                      primary: primary,
-                      onPrimary: onPrimary,
-                      isDark: isDark,
-                    )),
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    avatar: Icon(Icons.add_rounded, size: 16, color: primary),
-                    label: const Text('Topic', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                    onPressed: _showAddCategoryDialog,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Media Type Filter Chips
-        SizedBox(
-          height: 38,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        // Topic & Media Type Dropdowns
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 4),
+          child: Row(
             children: [
-              _buildFilterChip(
-                label: 'All Types',
-                isSelected: selectedMedia == null,
-                onTap: () => ref.read(vaultMediaFilterProvider.notifier).state = null,
-                primary: primary,
-                onPrimary: onPrimary,
-                isDark: isDark,
+              Expanded(
+                flex: 3,
+                child: categoriesAsync.when(
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, _) => const SizedBox.shrink(),
+                  data: (cats) {
+                    final allTopics = ['All', ...cats.map((c) => c.name)];
+                    final currentTopic = allTopics.contains(selectedTopic) ? selectedTopic : 'All';
+                    return DropdownButtonFormField<String>(
+                      initialValue: currentTopic,
+                      isDense: true,
+                      decoration: InputDecoration(
+                        labelText: 'Topic',
+                        filled: true,
+                        fillColor: isDark ? AppColors.darkCard : Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                          ),
+                        ),
+                      ),
+                      items: allTopics
+                          .map((t) => DropdownMenuItem(
+                                value: t,
+                                child: Text(t == 'All' ? 'All Topics' : t, style: const TextStyle(fontSize: 12.5)),
+                              ))
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) ref.read(vaultTopicFilterProvider.notifier).state = val;
+                      },
+                    );
+                  },
+                ),
               ),
-              ...HubMediaType.values.map((m) => _buildFilterChip(
-                    label: m.label,
-                    isSelected: selectedMedia == m,
-                    onTap: () => ref.read(vaultMediaFilterProvider.notifier).state = m,
-                    primary: primary,
-                    onPrimary: onPrimary,
-                    isDark: isDark,
-                  )),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<HubMediaType?>(
+                  initialValue: selectedMedia,
+                  isDense: true,
+                  decoration: InputDecoration(
+                    labelText: 'Type',
+                    filled: true,
+                    fillColor: isDark ? AppColors.darkCard : Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                      ),
+                    ),
+                  ),
+                  items: [
+                    const DropdownMenuItem<HubMediaType?>(
+                      value: null,
+                      child: Text('All Types', style: TextStyle(fontSize: 12.5)),
+                    ),
+                    ...HubMediaType.values.map(
+                      (m) => DropdownMenuItem<HubMediaType?>(
+                        value: m,
+                        child: Text(m.label, style: const TextStyle(fontSize: 12.5)),
+                      ),
+                    ),
+                  ],
+                  onChanged: (val) => ref.read(vaultMediaFilterProvider.notifier).state = val,
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Add Topic Category',
+                icon: Icon(Icons.create_new_folder_outlined, color: primary, size: 20),
+                onPressed: _showAddCategoryDialog,
+              ),
             ],
           ),
         ),
@@ -239,47 +254,6 @@ class _VaultZoneViewState extends ConsumerState<VaultZoneView> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildFilterChip({
-    required String label,
-    required bool isSelected,
-    required VoidCallback onTap,
-    required Color primary,
-    required Color onPrimary,
-    required bool isDark,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 6, top: 4, bottom: 4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? primary
-                : (isDark ? const Color(0xFF1E1E22) : const Color(0xFFF4F4F6)),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected
-                  ? primary
-                  : (isDark ? const Color(0xFF2E2E34) : const Color(0xFFE4E4E7)),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: isSelected
-                  ? onPrimary
-                  : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

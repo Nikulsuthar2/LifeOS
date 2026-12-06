@@ -29,11 +29,13 @@ class QuickCaptureHubSheet extends ConsumerStatefulWidget {
 class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
   final _titleController = TextEditingController();
   final _urlController = TextEditingController();
+  final _imageUrlController = TextEditingController();
   final _noteController = TextEditingController();
   final _progressController = TextEditingController();
   final _tagsController = TextEditingController();
 
   late HubMediaType _mediaType;
+  String? _iconName;
   String? _topicCategory;
   bool _showAdvanced = false;
   bool _isSaving = false;
@@ -45,10 +47,12 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
     if (item != null) {
       _titleController.text = item.title;
       _urlController.text = item.url ?? '';
+      _imageUrlController.text = item.imageUrl ?? '';
       _noteController.text = item.takeawayNote;
       _progressController.text = item.progress;
       _tagsController.text = item.tags.join(', ');
       _mediaType = item.mediaType;
+      _iconName = item.iconName;
       _topicCategory = item.topicCategory;
       _showAdvanced = true;
     } else {
@@ -60,6 +64,7 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
   void dispose() {
     _titleController.dispose();
     _urlController.dispose();
+    _imageUrlController.dispose();
     _noteController.dispose();
     _progressController.dispose();
     _tagsController.dispose();
@@ -85,11 +90,16 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
           .toList();
 
       final urlText = _urlController.text.trim();
+      final imageText = _imageUrlController.text.trim();
       final item = widget.existingItem != null
           ? widget.existingItem!.copyWith(
               title: title,
               url: urlText.isEmpty ? null : urlText,
               clearUrl: urlText.isEmpty,
+              imageUrl: imageText.isEmpty ? null : imageText,
+              clearImageUrl: imageText.isEmpty,
+              iconName: _iconName,
+              clearIconName: _iconName == null,
               mediaType: _mediaType,
               topicCategory: _topicCategory,
               clearTopicCategory: _topicCategory == null,
@@ -102,6 +112,8 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
               id: const Uuid().v4(),
               title: title,
               url: urlText.isEmpty ? null : urlText,
+              imageUrl: imageText.isEmpty ? null : imageText,
+              iconName: _iconName,
               mediaType: _mediaType,
               zone: HubZone.inbox,
               topicCategory: _topicCategory,
@@ -130,7 +142,7 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161618) : Colors.white,
+        color: isDark ? AppColors.darkCard : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, bottomInset + AppSpacing.lg),
@@ -186,57 +198,66 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
             ),
             const SizedBox(height: AppSpacing.sm),
 
-            // Media Type Pills
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: HubMediaType.values.map((type) {
-                  final isSelected = _mediaType == type;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: InkWell(
-                      onTap: () => setState(() => _mediaType = type),
-                      borderRadius: BorderRadius.circular(10),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 140),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? primary
-                              : (isDark ? const Color(0xFF222227) : const Color(0xFFF4F4F6)),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isSelected
-                                ? primary
-                                : (isDark ? const Color(0xFF2E2E34) : const Color(0xFFE4E4E7)),
+            // Media Type & Custom Icon Dropdowns
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: DropdownButtonFormField<HubMediaType>(
+                    initialValue: _mediaType,
+                    isDense: true,
+                    decoration: const InputDecoration(labelText: 'Type'),
+                    items: HubMediaType.values
+                        .map(
+                          (type) => DropdownMenuItem(
+                            value: type,
+                            child: Row(
+                              children: [
+                                Icon(type.icon, size: 16, color: type.color),
+                                const SizedBox(width: 8),
+                                Text(type.label, style: const TextStyle(fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _mediaType = val);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 2,
+                  child: DropdownButtonFormField<String?>(
+                    initialValue: HubItem.customIcons.containsKey(_iconName) ? _iconName : null,
+                    isDense: true,
+                    decoration: const InputDecoration(labelText: 'Icon'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('Default', style: TextStyle(fontSize: 13)),
+                      ),
+                      ...HubItem.customIcons.entries.map(
+                        (entry) => DropdownMenuItem<String?>(
+                          value: entry.key,
+                          child: Row(
+                            children: [
+                              Icon(entry.value, size: 16),
+                              const SizedBox(width: 6),
+                              Text(
+                                entry.key[0].toUpperCase() + entry.key.substring(1),
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              type.icon,
-                              size: 14,
-                              color: isSelected ? onPrimary : type.color,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              type.label,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? onPrimary
-                                    : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
-                    ),
-                  );
-                }).toList(),
-              ),
+                    ],
+                    onChanged: (val) => setState(() => _iconName = val),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: AppSpacing.sm),
 
@@ -263,10 +284,28 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
                 color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
               ),
               decoration: const InputDecoration(
-                hintText: 'URL (optional)',
+                hintText: 'URL / YouTube / Web link (optional)',
                 prefixIcon: Icon(Icons.link_rounded, size: 18),
               ),
             ),
+
+            if (_mediaType == HubMediaType.book || _showAdvanced) ...[
+              const SizedBox(height: AppSpacing.sm),
+              TextField(
+                controller: _imageUrlController,
+                keyboardType: TextInputType.url,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                ),
+                decoration: InputDecoration(
+                  hintText: _mediaType == HubMediaType.book
+                      ? 'Book Cover Image URL (optional)'
+                      : 'Cover / Thumbnail Image URL (optional)',
+                  prefixIcon: const Icon(Icons.image_outlined, size: 18),
+                ),
+              ),
+            ],
 
             // Optional Details toggle
             if (!_showAdvanced)

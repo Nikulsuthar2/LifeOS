@@ -25,6 +25,35 @@ class RoutineBlock {
 
   Color get color => Color(colorValue);
 
+  bool appliesToWeekday(int weekday) {
+    final trimmed = daysOfWeek.trim().toLowerCase();
+    if (trimmed.isEmpty || trimmed == 'all') return true;
+    final parts = trimmed.split(',').map((e) => e.trim()).toSet();
+    return parts.contains(weekday.toString());
+  }
+
+  String get daysSummaryLabel {
+    final trimmed = daysOfWeek.trim().toLowerCase();
+    if (trimmed.isEmpty || trimmed == 'all') return 'Every day';
+    if (trimmed == '1,2,3,4,5') return 'Workdays';
+    if (trimmed == '6,7') return 'Weekends';
+    const names = {
+      '1': 'Mon',
+      '2': 'Tue',
+      '3': 'Wed',
+      '4': 'Thu',
+      '5': 'Fri',
+      '6': 'Sat',
+      '7': 'Sun',
+    };
+    final labels = trimmed
+        .split(',')
+        .map((e) => names[e.trim()])
+        .whereType<String>()
+        .toList();
+    return labels.isEmpty ? 'Every day' : labels.join(', ');
+  }
+
   /// Helper to calculate duration in minutes
   int get durationMinutes {
     final startParts = startTime.split(':').map(int.parse).toList();

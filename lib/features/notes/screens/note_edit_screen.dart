@@ -108,7 +108,10 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.softDanger,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -154,7 +157,7 @@ class _NoteEditScreenState extends ConsumerState<NoteEditScreen> {
           ),
           if (widget.note != null)
             IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.softDanger),
               tooltip: 'Delete',
               onPressed: _deleteNote,
             ),

@@ -1,0 +1,1 @@
+- Remove auto timer start when click on focus pomodoro in tasks

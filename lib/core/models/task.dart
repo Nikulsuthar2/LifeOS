@@ -159,6 +159,7 @@ class TaskItem {
   final String recurrence; // 'none', 'daily', 'weekly', 'monthly'
   final DateTime? endDate; // deadline or multi-day end date
   final DateTime? recurrenceEndDate; // when repeating stops
+  final String? eisenhowerQuadrant; // 'q1', 'q2', 'q3', 'q4'
   final DateTime? completedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -182,6 +183,7 @@ class TaskItem {
     this.recurrence = 'none',
     this.endDate,
     this.recurrenceEndDate,
+    this.eisenhowerQuadrant,
     this.completedAt,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -191,6 +193,16 @@ class TaskItem {
 
   bool get isCompleted => status == TaskStatus.completed;
   bool get isTopFocus => isTopPriority;
+
+  String get resolvedQuadrant {
+    if (eisenhowerQuadrant != null && eisenhowerQuadrant!.isNotEmpty) {
+      return eisenhowerQuadrant!;
+    }
+    if (isTopPriority || priority == TaskPriority.urgent) return 'q1';
+    if (priority == TaskPriority.high) return 'q2';
+    if (priority == TaskPriority.medium) return 'q3';
+    return 'q4';
+  }
 
   TaskItem copyWith({
     String? id,
@@ -210,6 +222,7 @@ class TaskItem {
     String? recurrence,
     DateTime? endDate,
     DateTime? recurrenceEndDate,
+    String? eisenhowerQuadrant,
     DateTime? completedAt,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -233,6 +246,7 @@ class TaskItem {
       recurrence: recurrence ?? this.recurrence,
       endDate: endDate ?? this.endDate,
       recurrenceEndDate: recurrenceEndDate ?? this.recurrenceEndDate,
+      eisenhowerQuadrant: eisenhowerQuadrant ?? this.eisenhowerQuadrant,
       completedAt: completedAt ?? this.completedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -259,6 +273,7 @@ class TaskItem {
       'recurrence': recurrence,
       'end_date': endDate?.toIso8601String(),
       'recurrence_end_date': recurrenceEndDate?.toIso8601String(),
+      'eisenhower_quadrant': eisenhowerQuadrant,
       'completed_at': completedAt?.toIso8601String(),
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
@@ -284,6 +299,7 @@ class TaskItem {
       recurrence: (map['recurrence'] as String?) ?? 'none',
       endDate: map['end_date'] != null ? DateTime.tryParse(map['end_date'] as String) : null,
       recurrenceEndDate: map['recurrence_end_date'] != null ? DateTime.tryParse(map['recurrence_end_date'] as String) : null,
+      eisenhowerQuadrant: map['eisenhower_quadrant'] as String?,
       completedAt: map['completed_at'] != null ? DateTime.tryParse(map['completed_at'] as String) : null,
       createdAt: map['created_at'] != null ? DateTime.parse(map['created_at'] as String) : DateTime.now(),
       updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at'] as String) : DateTime.now(),

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/models/roadmap.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../providers/roadmap_provider.dart';
 import '../../skills/screens/skills_screen.dart';
@@ -27,76 +29,103 @@ class _RoadmapsScreenState extends ConsumerState<RoadmapsScreen> {
     super.dispose();
   }
 
-  void _showCreateRoadmapDialog() {
+  void _showCreateRoadmapDialog({Roadmap? roadmap}) {
+    _titleController.text = roadmap?.title ?? '';
+    _descController.text = roadmap?.description ?? '';
+    _category = roadmap?.category ?? 'Tech';
+
+    const categories = ['Tech', 'AI/ML', 'Design', 'Business', 'Language'];
+    if (!categories.contains(_category)) {
+      _category = 'Tech';
+    }
+
     showDialog(
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Create Learning Roadmap'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _titleController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'e.g. Full-Stack Web Development',
-                  labelText: 'Roadmap Title',
+        builder: (context, setDialogState) {
+          final primary = Theme.of(context).colorScheme.primary;
+          final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+              ? const Color(0xFF141416)
+              : Colors.white;
+
+          return AlertDialog(
+            title: Text(roadmap == null ? 'Create Learning Roadmap' : 'Edit Learning Roadmap'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: _titleController,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Full-Stack Web Development',
+                    labelText: 'Roadmap Title',
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _descController,
-                decoration: const InputDecoration(
-                  hintText: 'e.g. Master frontend, backend & databases',
-                  labelText: 'Description',
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _descController,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. Master frontend, backend & databases',
+                    labelText: 'Description',
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                decoration: const InputDecoration(labelText: 'Category'),
-                items: const [
-                  DropdownMenuItem(value: 'Tech', child: Text('Tech & Software')),
-                  DropdownMenuItem(value: 'AI/ML', child: Text('AI & Machine Learning')),
-                  DropdownMenuItem(value: 'Design', child: Text('Design & UI/UX')),
-                  DropdownMenuItem(value: 'Business', child: Text('Business & Systems')),
-                  DropdownMenuItem(value: 'Language', child: Text('Language & Writing')),
-                ],
-                onChanged: (val) {
-                  if (val != null) setDialogState(() => _category = val);
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _category,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: const [
+                    DropdownMenuItem(value: 'Tech', child: Text('Tech & Software')),
+                    DropdownMenuItem(value: 'AI/ML', child: Text('AI & Machine Learning')),
+                    DropdownMenuItem(value: 'Design', child: Text('Design & UI/UX')),
+                    DropdownMenuItem(value: 'Business', child: Text('Business & Systems')),
+                    DropdownMenuItem(value: 'Language', child: Text('Language & Writing')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setDialogState(() => _category = val);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: primary, foregroundColor: onPrimary),
+                onPressed: () async {
+                  final title = _titleController.text.trim();
+                  if (title.isEmpty) return;
+
+                  final repo = ref.read(roadmapRepositoryProvider);
+                  if (roadmap == null) {
+                    final newRoadmap = Roadmap(
+                      id: const Uuid().v4(),
+                      title: title,
+                      description: _descController.text.trim(),
+                      category: _category,
+                      color: 0xFF6366F1,
+                      status: 'active',
+                    );
+                    await repo.insertRoadmap(newRoadmap);
+                  } else {
+                    await repo.updateRoadmap(
+                      roadmap.copyWith(
+                        title: title,
+                        description: _descController.text.trim(),
+                        category: _category,
+                      ),
+                    );
+                  }
+
+                  _titleController.clear();
+                  _descController.clear();
+                  ref.invalidate(roadmapsListProvider);
+                  ref.invalidate(activeRoadmapSpotlightProvider);
+                  if (dialogCtx.mounted) Navigator.pop(dialogCtx);
                 },
+                child: Text(roadmap == null ? 'Create Roadmap' : 'Save Changes'),
               ),
             ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () async {
-                final title = _titleController.text.trim();
-                if (title.isEmpty) return;
-
-                final roadmap = Roadmap(
-                  id: const Uuid().v4(),
-                  title: title,
-                  description: _descController.text.trim(),
-                  category: _category,
-                  color: 0xFF6366F1,
-                  status: 'active',
-                );
-
-                final repo = ref.read(roadmapRepositoryProvider);
-                await repo.insertRoadmap(roadmap);
-
-                _titleController.clear();
-                _descController.clear();
-                ref.invalidate(roadmapsListProvider);
-                if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-              },
-              child: const Text('Create Roadmap'),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -139,128 +168,154 @@ class _RoadmapsScreenState extends ConsumerState<RoadmapsScreen> {
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
             itemCount: roadmaps.length,
             itemBuilder: (context, index) {
               final roadmap = roadmaps[index];
               final progress = roadmap.progressPercentage;
               final nextTopic = roadmap.nextAvailableTopic;
+              final roadmapColor = Color(roadmap.color);
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 14),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => RoadmapDetailScreen(initialRoadmap: roadmap),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkCard : AppColors.lightCard,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                        ),
+                child: CosmicCard(
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => RoadmapDetailScreen(initialRoadmap: roadmap),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    );
+                  },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Color(roadmap.color).withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  roadmap.category,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(roadmap.color),
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${(progress * 100).round()}% Completed',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primaryLight,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            roadmap.title,
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: roadmapColor.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(8),
                             ),
-                          ),
-                          if (roadmap.description.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              roadmap.description,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                            child: Text(
+                              roadmap.category,
                               style: TextStyle(
-                                fontSize: 13,
-                                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: roadmapColor,
                               ),
-                            ),
-                          ],
-                          const SizedBox(height: 14),
-
-                          // Progress bar
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: progress,
-                              minHeight: 6,
-                              backgroundColor: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                              valueColor: AlwaysStoppedAnimation<Color>(Color(roadmap.color)),
                             ),
                           ),
-                          const SizedBox(height: 12),
-
-                          // Next Topic or Stages count
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  nextTopic != null
-                                      ? 'Next: ${nextTopic.title}'
-                                      : '${roadmap.stages.length} Stages · ${roadmap.totalTopicsCount} Topics',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: nextTopic != null
-                                        ? AppColors.primaryLight
-                                        : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                                  ),
-                                ),
+                          const Spacer(),
+                          Text(
+                            '${(progress * 100).round()}%',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: roadmapColor,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert_rounded, size: 18),
+                            padding: EdgeInsets.zero,
+                            onSelected: (val) async {
+                              if (val == 'edit') {
+                                _showCreateRoadmapDialog(roadmap: roadmap);
+                              } else if (val == 'delete') {
+                                await ref.read(roadmapRepositoryProvider).deleteRoadmap(roadmap.id);
+                                ref.invalidate(roadmapsListProvider);
+                                ref.invalidate(activeRoadmapSpotlightProvider);
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'edit', child: Text('Edit / Rename')),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Delete', style: TextStyle(color: AppColors.softDanger)),
                               ),
-                              const Icon(Icons.arrow_forward_ios, size: 12),
                             ],
                           ),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          CosmicProgressRing(
+                            progress: progress,
+                            size: 48,
+                            strokeWidth: 4.5,
+                            gradientColors: [roadmapColor, roadmapColor.withValues(alpha: 0.7)],
+                            center: Text(
+                              '${(progress * 100).round()}%',
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  roadmap.title,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.3,
+                                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+                                  ),
+                                ),
+                                if (roadmap.description.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    roadmap.description,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 6,
+                          backgroundColor: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                          valueColor: AlwaysStoppedAnimation<Color>(roadmapColor),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              nextTopic != null
+                                  ? 'Next: ${nextTopic.title}'
+                                  : '${roadmap.stages.length} Stages · ${roadmap.totalTopicsCount} Topics',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: nextTopic != null
+                                    ? Theme.of(context).colorScheme.primary
+                                    : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
+                              ),
+                            ),
+                          ),
+                          const Icon(Icons.arrow_forward_ios, size: 12),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               );

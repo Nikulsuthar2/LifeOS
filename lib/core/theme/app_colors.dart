@@ -25,6 +25,7 @@ class AppColors {
 
   static const Color urgent = Color(0xFFEF4444); // Crimson (Urgent / Destructive only)
   static const Color urgentMuted = Color(0x26EF4444);
+  static const Color softDanger = Color(0xFFE07A7A); // Muted rose-coral for delete buttons
 
   static const Color error = Color(0xFFEF4444);
   static const Color info = Color(0xFF38BDF8);

@@ -218,10 +218,40 @@ class RoadmapRepository {
     await db.insert('roadmaps', roadmap.copyWith(id: rId).toMap());
   }
 
+  Future<void> updateRoadmap(Roadmap roadmap) async {
+    final db = await _db;
+    await db.update(
+      'roadmaps',
+      roadmap.toMap(),
+      where: 'id = ?',
+      whereArgs: [roadmap.id],
+    );
+  }
+
+  Future<void> deleteRoadmap(String roadmapId) async {
+    final db = await _db;
+    await db.delete('roadmaps', where: 'id = ?', whereArgs: [roadmapId]);
+  }
+
   Future<void> insertStage(RoadmapStage stage) async {
     final db = await _db;
     final sId = stage.id.isEmpty ? _uuid.v4() : stage.id;
     await db.insert('roadmap_stages', stage.copyWith(id: sId).toMap());
+  }
+
+  Future<void> updateStage(RoadmapStage stage) async {
+    final db = await _db;
+    await db.update(
+      'roadmap_stages',
+      stage.toMap(),
+      where: 'id = ?',
+      whereArgs: [stage.id],
+    );
+  }
+
+  Future<void> deleteStage(String stageId) async {
+    final db = await _db;
+    await db.delete('roadmap_stages', where: 'id = ?', whereArgs: [stageId]);
   }
 
   Future<void> insertTopic(Topic topic) async {
@@ -230,15 +260,40 @@ class RoadmapRepository {
     await db.insert('topics', topic.copyWith(id: tId).toMap());
   }
 
+  Future<void> updateTopic(Topic topic) async {
+    final db = await _db;
+    await db.update(
+      'topics',
+      topic.toMap(),
+      where: 'id = ?',
+      whereArgs: [topic.id],
+    );
+  }
+
+  Future<void> deleteTopic(String topicId) async {
+    final db = await _db;
+    await db.delete('topics', where: 'id = ?', whereArgs: [topicId]);
+  }
+
   Future<void> insertLesson(Lesson lesson) async {
     final db = await _db;
     final lId = lesson.id.isEmpty ? _uuid.v4() : lesson.id;
     await db.insert('lessons', lesson.copyWith(id: lId).toMap());
   }
 
+  Future<void> deleteLesson(String lessonId) async {
+    final db = await _db;
+    await db.delete('lessons', where: 'id = ?', whereArgs: [lessonId]);
+  }
+
   Future<void> insertResource(TopicResource resource) async {
     final db = await _db;
     final rId = resource.id.isEmpty ? _uuid.v4() : resource.id;
     await db.insert('topic_resources', resource.copyWith(id: rId).toMap());
+  }
+
+  Future<void> deleteResource(String resourceId) async {
+    final db = await _db;
+    await db.delete('topic_resources', where: 'id = ?', whereArgs: [resourceId]);
   }
 }

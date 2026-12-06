@@ -60,8 +60,10 @@ class FocusTimerState {
     int? remainingSeconds,
     String? sessionType,
     String? linkedTaskId,
+    bool clearLinkedTask = false,
     String? linkedTaskTitle,
     String? linkedTopicId,
+    bool clearLinkedTopic = false,
     String? linkedTopicTitle,
   }) {
     return FocusTimerState(
@@ -70,10 +72,10 @@ class FocusTimerState {
       totalSeconds: totalSeconds ?? this.totalSeconds,
       remainingSeconds: remainingSeconds ?? this.remainingSeconds,
       sessionType: sessionType ?? this.sessionType,
-      linkedTaskId: linkedTaskId ?? this.linkedTaskId,
-      linkedTaskTitle: linkedTaskTitle ?? this.linkedTaskTitle,
-      linkedTopicId: linkedTopicId ?? this.linkedTopicId,
-      linkedTopicTitle: linkedTopicTitle ?? this.linkedTopicTitle,
+      linkedTaskId: clearLinkedTask ? null : (linkedTaskId ?? this.linkedTaskId),
+      linkedTaskTitle: clearLinkedTask ? null : (linkedTaskTitle ?? this.linkedTaskTitle),
+      linkedTopicId: clearLinkedTopic ? null : (linkedTopicId ?? this.linkedTopicId),
+      linkedTopicTitle: clearLinkedTopic ? null : (linkedTopicTitle ?? this.linkedTopicTitle),
     );
   }
 }
@@ -91,21 +93,38 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
 
   void setPreset(int minutes, String sessionType) {
     _timer?.cancel();
+    final safeMins = minutes.clamp(1, 180);
     state = state.copyWith(
       isRunning: false,
       isPaused: false,
-      totalSeconds: minutes * 60,
-      remainingSeconds: minutes * 60,
+      totalSeconds: safeMins * 60,
+      remainingSeconds: safeMins * 60,
       sessionType: sessionType,
     );
   }
 
   void linkTask(String? id, String? title) {
-    state = state.copyWith(linkedTaskId: id, linkedTaskTitle: title);
+    if (id == null) {
+      state = state.copyWith(clearLinkedTask: true);
+    } else {
+      state = state.copyWith(linkedTaskId: id, linkedTaskTitle: title);
+    }
+  }
+
+  void unlinkTask() {
+    state = state.copyWith(clearLinkedTask: true);
   }
 
   void linkTopic(String? id, String? title) {
-    state = state.copyWith(linkedTopicId: id, linkedTopicTitle: title);
+    if (id == null) {
+      state = state.copyWith(clearLinkedTopic: true);
+    } else {
+      state = state.copyWith(linkedTopicId: id, linkedTopicTitle: title);
+    }
+  }
+
+  void unlinkTopic() {
+    state = state.copyWith(clearLinkedTopic: true);
   }
 
   void start() {
@@ -126,7 +145,7 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
 
   void pause() {
     _timer?.cancel();
-    state = state.copyWith(isPaused: true);
+    state = state.copyWith(isRunning: false, isPaused: true);
   }
 
   void reset() {
@@ -138,10 +157,13 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
     );
   }
 
-  Future<void> completeSession() async {
+  Future<bool> completeSession() async {
     _timer?.cancel();
     final elapsedSeconds = state.totalSeconds - state.remainingSeconds;
-    final durationToRecord = elapsedSeconds > 60 ? elapsedSeconds : state.totalSeconds;
+    if (elapsedSeconds <= 0) {
+      state = state.copyWith(isRunning: false, isPaused: false);
+      return false;
+    }
 
     String title = 'Focus Session';
     if (state.linkedTopicTitle != null) {
@@ -159,9 +181,9 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
       title: title,
       taskId: state.linkedTaskId,
       topicId: state.linkedTopicId,
-      startedAt: DateTime.now().subtract(Duration(seconds: durationToRecord)),
+      startedAt: DateTime.now().subtract(Duration(seconds: elapsedSeconds)),
       endedAt: DateTime.now(),
-      durationSeconds: durationToRecord,
+      durationSeconds: elapsedSeconds,
       sessionType: state.sessionType,
       isCompleted: true,
     );
@@ -178,6 +200,7 @@ class FocusTimerNotifier extends Notifier<FocusTimerState> {
       isPaused: false,
       remainingSeconds: state.totalSeconds,
     );
+    return true;
   }
 }
 
