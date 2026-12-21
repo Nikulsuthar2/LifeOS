@@ -29,6 +29,46 @@ class AppDatabase {
     return _db!;
   }
 
+  static const int currentSchemaVersion = 2;
+
+  /// All 34 schema tables in parent-before-child order for safe FK-ordered restore.
+  static const List<String> allTables = [
+    'tasks',
+    'task_templates',
+    'subtasks',
+    'habits',
+    'habit_logs',
+    'focus_sessions',
+    'roadmaps',
+    'roadmap_stages',
+    'topics',
+    'lessons',
+    'topic_resources',
+    'goals',
+    'milestones',
+    'projects',
+    'project_features',
+    'schedule_blocks',
+    'journal_entries',
+    'notes',
+    'health_vitals',
+    'health_water_logs',
+    'health_sleep_logs',
+    'health_workouts',
+    'health_products',
+    'health_product_logs',
+    'health_meals',
+    'routines_24h',
+    'polymath_skills',
+    'bucket_list',
+    'gamification_profile',
+    'gamification_badges',
+    'gamification_xp_logs',
+    'hub_seasons',
+    'hub_topic_categories',
+    'hub_items',
+  ];
+
   Future<void> initForTest() async {
     initPlatform();
     if (_db != null && _db!.isOpen) {
@@ -36,12 +76,34 @@ class AppDatabase {
     }
     _db = await openDatabase(
       inMemoryDatabasePath,
-      version: 1,
-      onCreate: (db, version) async {
-        await _createTables(db);
-        await InitialDatabaseSeed.seed(db);
-      },
+      version: currentSchemaVersion,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
+  }
+
+  /// Opens an existing SQLite file at [path] using the production schema version
+  /// and upgrade path. Primarily used by migration tests against v1 fixtures.
+  Future<Database> openForTestAtPath(String path) async {
+    initPlatform();
+    if (_db != null && _db!.isOpen) {
+      await _db!.close();
+    }
+    _db = await openDatabase(
+      path,
+      version: currentSchemaVersion,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+    );
+    return _db!;
+  }
+
+  /// Closes the active test database handle (needed on Windows before deleting temp files).
+  Future<void> closeForTest() async {
+    if (_db != null && _db!.isOpen) {
+      await _db!.close();
+    }
+    _db = null;
   }
 
   Future<Database> _initDatabase({String dbName = 'life_os.db', bool inMemory = false}) async {
@@ -50,14 +112,9 @@ class AppDatabase {
     if (inMemory) {
       return await openDatabase(
         inMemoryDatabasePath,
-        version: 1,
-        onCreate: (db, version) async {
-          await _createTables(db);
-          await InitialDatabaseSeed.seed(db);
-        },
-        onOpen: (db) async {
-          await _ensureSchemaUpdates(db);
-        },
+        version: currentSchemaVersion,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
       );
     }
 
@@ -76,100 +133,121 @@ class AppDatabase {
 
     return await openDatabase(
       path,
-      version: 1,
-      onCreate: (db, version) async {
-        await _createTables(db);
-        await InitialDatabaseSeed.seed(db);
-      },
-      onOpen: (db) async {
-        await _ensureSchemaUpdates(db);
-      },
+      version: currentSchemaVersion,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
     );
   }
 
-  Future<void> _ensureSchemaUpdates(Database db) async {
-    // Add columns if they do not exist
-    try {
-      await db.execute('ALTER TABLE tasks ADD COLUMN is_all_day INTEGER DEFAULT 0');
-    } catch (_) {}
-    try {
-      await db.execute('ALTER TABLE tasks ADD COLUMN end_date TEXT');
-    } catch (_) {}
-    try {
-      await db.execute('ALTER TABLE tasks ADD COLUMN recurrence_end_date TEXT');
-    } catch (_) {}
-    try {
-      await db.execute('ALTER TABLE tasks ADD COLUMN eisenhower_quadrant TEXT');
-    } catch (_) {}
-    try {
-      await db.execute('ALTER TABLE hub_items ADD COLUMN image_url TEXT');
-    } catch (_) {}
-    try {
-      await db.execute('ALTER TABLE hub_items ADD COLUMN icon_name TEXT');
-    } catch (_) {}
-    try {
-      await db.execute('ALTER TABLE habits ADD COLUMN start_date TEXT');
-    } catch (_) {}
-    try {
-      await db.execute('ALTER TABLE habits ADD COLUMN end_date TEXT');
-    } catch (_) {}
-    try {
-      await db.execute("ALTER TABLE habits ADD COLUMN time_of_day TEXT DEFAULT 'all'");
-    } catch (_) {}
-    try {
-      await db.execute("ALTER TABLE habits ADD COLUMN priority TEXT DEFAULT 'medium'");
-    } catch (_) {}
-    try {
-      await db.execute("ALTER TABLE habits ADD COLUMN days_of_week TEXT DEFAULT '[1,2,3,4,5,6,7]'");
-    } catch (_) {}
-    try {
-      await db.execute("ALTER TABLE habit_logs ADD COLUMN status TEXT DEFAULT 'pending'");
-    } catch (_) {}
-    try {
+  Future<void> _onCreate(Database db, int version) async {
+    await _createTables(db);
+    await InitialDatabaseSeed.seed(db);
+    await _seedDefaultTemplatesIfEmpty(db);
+    await _seedDefaultGamificationIfEmpty(db);
+    await _seedDefaultKnowledgeHubIfEmpty(db);
+  }
+
+  Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final cols = await db.rawQuery('PRAGMA table_info($table)');
+    final exists = cols.any((c) => c['name'] == column);
+    if (!exists) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+    }
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // 1. Ensure all v1 & v2 tables exist (e.g. task_templates, health_*, routines_24h, etc.)
+      for (final sql in DatabaseSchema.createTables) {
+        await db.execute(sql);
+      }
+
+      // 2. Safely add any legacy v1 ad-hoc columns that might be missing on older DBs
+      await _addColumnIfMissing(db, 'tasks', 'is_all_day', 'INTEGER DEFAULT 0');
+      await _addColumnIfMissing(db, 'tasks', 'end_date', 'TEXT');
+      await _addColumnIfMissing(db, 'tasks', 'recurrence_end_date', 'TEXT');
+      await _addColumnIfMissing(db, 'tasks', 'eisenhower_quadrant', 'TEXT');
+      await _addColumnIfMissing(db, 'hub_items', 'image_url', 'TEXT');
+      await _addColumnIfMissing(db, 'hub_items', 'icon_name', 'TEXT');
+      await _addColumnIfMissing(db, 'habits', 'start_date', 'TEXT');
+      await _addColumnIfMissing(db, 'habits', 'end_date', 'TEXT');
+      await _addColumnIfMissing(db, 'habits', 'time_of_day', "TEXT DEFAULT 'all'");
+      await _addColumnIfMissing(db, 'habits', 'priority', "TEXT DEFAULT 'medium'");
+      await _addColumnIfMissing(db, 'habits', 'days_of_week', "TEXT DEFAULT '[1,2,3,4,5,6,7]'");
+      await _addColumnIfMissing(db, 'habit_logs', 'status', "TEXT DEFAULT 'pending'");
+      await _addColumnIfMissing(db, 'journal_entries', 'tags', "TEXT DEFAULT '[]'");
+      await _addColumnIfMissing(db, 'journal_entries', 'updated_at', 'TEXT');
+
+      // 3. One-time backfill of habits.start_date
       await db.execute('''
-        CREATE TABLE IF NOT EXISTS task_templates (
-          id TEXT PRIMARY KEY,
-          title TEXT NOT NULL,
-          description TEXT,
-          priority TEXT DEFAULT 'medium',
-          estimate_minutes INTEGER DEFAULT 30,
-          is_all_day INTEGER DEFAULT 0,
-          category TEXT DEFAULT 'General',
-          subtasks_json TEXT,
-          created_at TEXT NOT NULL
-        )
-      ''');
-    } catch (_) {}
-    try {
-      // Align start_date for habits where start_date is null, empty, or precedes the earliest recorded log.
-      // For habits with logs, align start_date to earliest log date if artificially set earlier
-      await db.execute('''
-        UPDATE habits 
+        UPDATE habits
         SET start_date = (SELECT MIN(date_str) FROM habit_logs WHERE habit_id = habits.id)
         WHERE id IN (SELECT habit_id FROM habit_logs)
           AND (start_date IS NULL OR start_date = '' OR start_date < (SELECT MIN(date_str) FROM habit_logs WHERE habit_id = habits.id));
       ''');
-      // For habits with no logs at all, ensure start_date is today instead of distant seed past
       await db.execute('''
-        UPDATE habits 
+        UPDATE habits
         SET start_date = date('now', 'localtime')
         WHERE id NOT IN (SELECT DISTINCT habit_id FROM habit_logs)
           AND (start_date IS NULL OR start_date = '' OR start_date < date('now', 'localtime'));
       ''');
-    } catch (_) {}
 
-    try {
-      await db.execute("ALTER TABLE journal_entries ADD COLUMN tags TEXT DEFAULT '[]'");
-    } catch (_) {}
-    try {
-      await db.execute('ALTER TABLE journal_entries ADD COLUMN updated_at TEXT');
-    } catch (_) {}
+      // 4. Add new v2 linking columns
+      await _addColumnIfMissing(db, 'roadmaps', 'goal_id', 'TEXT');
+      await _addColumnIfMissing(db, 'roadmaps', 'skill_tags', "TEXT DEFAULT '[]'");
+      await _addColumnIfMissing(db, 'goals', 'skill_tags', "TEXT DEFAULT '[]'");
+      await _addColumnIfMissing(db, 'notes', 'entry_type', "TEXT DEFAULT 'note'");
+      await _addColumnIfMissing(db, 'hub_items', 'goal_id', 'TEXT');
+      await _addColumnIfMissing(db, 'hub_items', 'project_id', 'TEXT');
 
-    // Ensure all tables and indices exist in case of schema expansion
-    await _createTables(db);
-    await _seedDefaultTemplatesIfEmpty(db);
-    await _seedDefaultGamificationIfEmpty(db);
-    await _seedDefaultKnowledgeHubIfEmpty(db);
+      // 5. Mirror legacy bucket_list items into hub_items (zone = 'vault') without deleting bucket_list
+      final bucketRows = await db.query('bucket_list');
+      final now = DateTime.now().toIso8601String();
+      for (final row in bucketRows) {
+        final bucketId = row['id'] as String;
+        final mirroredId = 'bucket-$bucketId';
+        final category = (row['category'] as String? ?? 'Other').toLowerCase();
+        final mediaType = category == 'book'
+            ? 'book'
+            : (category == 'movie' || category == 'anime' || category == 'series')
+                ? 'video'
+                : 'article';
+        final isDone = (row['status'] as String?) == 'completed' ? 1 : 0;
+        await db.insert(
+          'hub_items',
+          {
+            'id': mirroredId,
+            'title': row['title'] ?? 'Untitled',
+            'image_url': row['cover_url'],
+            'media_type': mediaType,
+            'zone': 'vault',
+            'topic_category': row['category'],
+            'tags': '["bucket_list"]',
+            'takeaway_note': row['notes'] ?? '',
+            'is_completed': isDone,
+            'completed_at': row['completed_at'],
+            'created_at': row['created_at'] ?? now,
+            'updated_at': now,
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+
+      // 6. Create all indices after columns exist
+      for (final sql in DatabaseSchema.createIndices) {
+        await db.execute(sql);
+      }
+
+      // 7. Seed default metadata if empty
+      await _seedDefaultTemplatesIfEmpty(db);
+      await _seedDefaultGamificationIfEmpty(db);
+      await _seedDefaultKnowledgeHubIfEmpty(db);
+    }
   }
 
   Future<void> _seedDefaultKnowledgeHubIfEmpty(Database db) async {
@@ -295,38 +373,18 @@ class AppDatabase {
     }
   }
 
-  // Backup & JSON Export
+  // Backup & JSON Export (all 34 schema tables)
   Future<String> exportToJson() async {
     final db = await database;
     final Map<String, dynamic> data = {};
 
-    final tables = [
-      'tasks',
-      'subtasks',
-      'habits',
-      'habit_logs',
-      'focus_sessions',
-      'roadmaps',
-      'roadmap_stages',
-      'topics',
-      'lessons',
-      'topic_resources',
-      'goals',
-      'milestones',
-      'projects',
-      'schedule_blocks',
-      'journal_entries',
-      'hub_seasons',
-      'hub_topic_categories',
-      'hub_items',
-    ];
-
-    for (final table in tables) {
+    for (final table in allTables) {
       data[table] = await db.query(table);
     }
 
     data['exported_at'] = DateTime.now().toIso8601String();
-    data['version'] = '1.0.0';
+    data['schema_version'] = currentSchemaVersion;
+    data['version'] = '2.0.0';
     return const JsonEncoder.withIndent('  ').convert(data);
   }
 
@@ -336,32 +394,11 @@ class AppDatabase {
     final Map<String, dynamic> data = jsonDecode(jsonString) as Map<String, dynamic>;
 
     await db.transaction((txn) async {
-      final tables = [
-        'tasks',
-        'subtasks',
-        'habits',
-        'habit_logs',
-        'focus_sessions',
-        'roadmaps',
-        'roadmap_stages',
-        'topics',
-        'lessons',
-        'topic_resources',
-        'goals',
-        'milestones',
-        'projects',
-        'schedule_blocks',
-        'journal_entries',
-        'hub_seasons',
-        'hub_topic_categories',
-        'hub_items',
-      ];
-
-      for (final table in tables.reversed) {
+      for (final table in allTables.reversed) {
         await txn.delete(table);
       }
 
-      for (final table in tables) {
+      for (final table in allTables) {
         if (data.containsKey(table) && data[table] is List) {
           final rows = (data[table] as List).cast<Map<String, dynamic>>();
           for (final row in rows) {
@@ -374,6 +411,23 @@ class AppDatabase {
 
   // Reset to sample data
   Future<void> resetToSampleData() => resetToSeedData();
+
+  /// Wipes all user data across all 34 tables for a completely clean fresh start.
+  Future<void> wipeAllData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final table in allTables.reversed) {
+        await txn.delete(table);
+      }
+      await txn.insert('gamification_profile', {
+        'id': 'default-profile',
+        'total_xp': 0,
+        'level': 1,
+        'streak_freezes': 2,
+        'updated_at': DateTime.now().toIso8601String(),
+      });
+    });
+  }
 
   Future<void> resetToSeedData() async {
     final db = await database;

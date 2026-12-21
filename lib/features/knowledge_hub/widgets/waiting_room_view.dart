@@ -103,7 +103,7 @@ class WaitingRoomView extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF27272A) : const Color(0xFFF4F4F6),
+                              color: isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(

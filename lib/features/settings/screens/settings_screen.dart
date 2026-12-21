@@ -3,15 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/providers/lifeos_sync.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_provider.dart';
-import '../../goals/providers/goal_provider.dart';
+import '../../gamification/providers/gamification_provider.dart';
+import '../../gamification/screens/gamification_screen.dart';
 import '../../journal/providers/journal_provider.dart';
-import '../../learning/providers/roadmap_provider.dart';
-import '../../tasks/providers/task_provider.dart';
 import '../../track/focus/providers/focus_provider.dart';
-import '../../track/habits/providers/habit_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -121,6 +120,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _clearAllData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset Everything'),
+        content: const Text(
+          'This will permanently delete all tasks, habits, goals, notes, health logs, and XP so you can start completely fresh. Are you sure?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.urgent),
+            child: const Text('Delete Everything'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await AppDatabase.instance.wipeAllData();
+      _refreshAllProviders();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('All data cleared. Ready for a fresh start.')),
+        );
+      }
+    }
+  }
+
   Future<void> _resetToSampleData() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -152,18 +181,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _refreshAllProviders() {
-    ref.invalidate(tasksListProvider);
-    ref.invalidate(topPrioritiesProvider);
-    ref.invalidate(todayTaskMetricsProvider);
-    ref.invalidate(roadmapsListProvider);
-    ref.invalidate(activeRoadmapSpotlightProvider);
-    ref.invalidate(habitsListProvider);
-    ref.invalidate(todayHabitMetricsProvider);
+    LifeOsSync.invalidateAll(ref);
     ref.invalidate(todayFocusMinutesProvider);
     ref.invalidate(weeklyFocusTrendProvider);
     ref.invalidate(recentSessionsProvider);
-    ref.invalidate(goalsListProvider);
-    ref.invalidate(projectsListProvider);
     ref.invalidate(journalEntriesProvider);
   }
 
@@ -196,6 +217,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 88),
         children: [
+          // 0. Life Score, XP & Badges (moved out of Today header)
+          Material(
+            key: const Key('settings_gamification_tile'),
+            color: isDark ? AppColors.darkCard : AppColors.lightCard,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              side: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+            ),
+            child: ListTile(
+              leading: Icon(Icons.military_tech_rounded, color: primary),
+              title: const Text(
+                'Life Score, XP & Badges',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
+              subtitle: ref.watch(gamificationProfileProvider).when(
+                    data: (p) => Text('Level ${p.currentLevel} • ${p.totalXp} XP • ${p.streakFreezes} freezes'),
+                    loading: () => const Text('View progress & streaks'),
+                    error: (_, _) => const Text('View progress & streaks'),
+                  ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => const GamificationScreen()));
+              },
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
           // 1. Appearance & Theme Settings
           Text(
             'APPEARANCE & THEME',
@@ -390,10 +438,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.restore_outlined, color: AppColors.urgent),
-                  title: const Text('Reset to Sample Dataset', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.urgent)),
+                  leading: const Icon(Icons.restore_outlined, color: AppColors.warning),
+                  title: const Text('Reset to Sample Dataset', style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: const Text('Reload the rich initial CS Roadmap and habits'),
                   onTap: _resetToSampleData,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('settings_clear_all_btn'),
+                  leading: const Icon(Icons.delete_forever_outlined, color: AppColors.urgent),
+                  title: const Text(
+                    'Reset Everything (Fresh Start)',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.urgent),
+                  ),
+                  subtitle: const Text('Wipe all user data and start from scratch'),
+                  onTap: _clearAllData,
                 ),
               ],
             ),

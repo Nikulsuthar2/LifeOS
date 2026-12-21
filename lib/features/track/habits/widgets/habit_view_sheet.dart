@@ -30,7 +30,7 @@ class HabitViewSheet extends ConsumerWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF141416) : Colors.white,
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         border: Border(
           top: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
@@ -302,17 +302,26 @@ class HabitViewSheet extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.edit_rounded, size: 18),
-                  label: const Text('Edit', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Color(habit.color),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    HabitDetailScreen.open(context, habit: habit, initialTab: 2);
+                child: Builder(
+                  builder: (context) {
+                    final btnColor = Color(habit.color);
+                    final fgColor = ThemeData.estimateBrightnessForColor(btnColor) == Brightness.light
+                        ? AppColors.darkBackground
+                        : Colors.white;
+                    return FilledButton.icon(
+                      icon: Icon(Icons.edit_rounded, size: 18, color: fgColor),
+                      label: Text('Edit', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: fgColor)),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: btnColor,
+                        foregroundColor: fgColor,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context);
+                        HabitDetailScreen.open(context, habit: habit, initialTab: 2);
+                      },
+                    );
                   },
                 ),
               ),

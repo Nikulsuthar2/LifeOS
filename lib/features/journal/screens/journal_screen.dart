@@ -622,8 +622,11 @@ class _JournalEditorSheetState extends ConsumerState<_JournalEditorSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF141416) : Colors.white,
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border(
+          top: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        ),
       ),
       padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,

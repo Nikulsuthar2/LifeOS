@@ -3,8 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/models/health.dart';
+import '../../../core/providers/lifeos_sync.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/cosmic_widgets.dart';
+import '../../../core/widgets/design_system.dart';
+import '../../../shared/widgets/app_modules_drawer.dart';
 import '../providers/health_provider.dart';
 import '../repositories/health_repository.dart';
 
@@ -15,20 +20,7 @@ class HealthScreen extends ConsumerStatefulWidget {
   ConsumerState<HealthScreen> createState() => _HealthScreenState();
 }
 
-class _HealthScreenState extends ConsumerState<HealthScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 6, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
+class _HealthScreenState extends ConsumerState<HealthScreen> {
 
   void _showLogVitalsDialog(HealthVitals? current) {
     final heightCtrl = TextEditingController(text: current?.heightCm?.toString() ?? '178');
@@ -449,37 +441,288 @@ class _HealthScreenState extends ConsumerState<HealthScreen> with SingleTickerPr
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final vitalsAsync = ref.watch(latestVitalsProvider);
+    final waterAsync = ref.watch(todayWaterLogProvider);
+    final sleepAsync = ref.watch(sleepLogsProvider);
+    final workoutsAsync = ref.watch(workoutsListProvider);
+    final mealsAsync = ref.watch(mealsForDateProvider);
+    final productsAsync = ref.watch(healthProductsProvider);
+
+    final waterDrank = waterAsync.value?.glassesDrank ?? 0;
+    final waterTarget = waterAsync.value?.targetGlasses ?? 8;
+    final sleepLogs = sleepAsync.value ?? [];
+    final lastSleep = sleepLogs.isNotEmpty ? sleepLogs.first : null;
+    final weekCutoff = DateTime.now().subtract(const Duration(days: 7));
+    final weekSleepLogs = sleepLogs.where((s) {
+      final d = DateTime.tryParse(s.dateStr);
+      return d != null && !d.isBefore(DateTime(weekCutoff.year, weekCutoff.month, weekCutoff.day));
+    }).toList();
+    final avgSleepMin = weekSleepLogs.isEmpty
+        ? 0
+        : (weekSleepLogs.fold<int>(0, (sum, s) => sum + s.durationMinutes) ~/ weekSleepLogs.length);
+    final weekWorkouts = (workoutsAsync.value ?? []).where((w) {
+      final d = DateTime.tryParse(w.dateStr);
+      return d != null && !d.isBefore(DateTime(weekCutoff.year, weekCutoff.month, weekCutoff.day));
+    }).length;
+    final todayCalories = (mealsAsync.value ?? []).fold<int>(0, (s, m) => s + m.calories);
+
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: bg,
+      drawer: const AppModulesDrawer(),
       appBar: AppBar(
-        title: const Text(
-          'Health & Vitals',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5),
+        backgroundColor: bg,
+        elevation: 0,
+        leading: Builder(
+          builder: (ctx) => IconButton(
+            tooltip: 'Modules',
+            icon: Icon(Icons.menu_rounded, color: textSecondary),
+            onPressed: () => Scaffold.of(ctx).openDrawer(),
+          ),
         ),
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: const [
-            Tab(text: 'Vitals & BMI'),
-            Tab(text: 'Water'),
-            Tab(text: 'Sleep'),
-            Tab(text: 'Products & Meds'),
-            Tab(text: 'Workouts'),
-            Tab(text: 'Diet & Meals'),
-          ],
-        ),
+        title: Text('Health', style: AppTypography.display(color: textPrimary)),
       ),
-      body: TabBarView(
-        controller: _tabController,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenHorizontal,
+          AppSpacing.md,
+          AppSpacing.screenHorizontal,
+          110,
+        ),
         children: [
-          _buildVitalsTab(isDark, primary),
-          _buildWaterTab(isDark, primary),
-          _buildSleepTab(isDark, primary),
-          _buildProductsTab(isDark, primary),
-          _buildWorkoutsTab(isDark, primary),
-          _buildDietTab(isDark, primary),
+          // 1. Today's Hydration Quick Card
+          AppCard(
+            key: const Key('health_today_water_card'),
+            accentEdgeColor: AppCategory.health.color,
+            padding: const EdgeInsets.all(14),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Hydration')),
+                    body: _buildWaterTab(isDark, primary),
+                  ),
+                ),
+              );
+            },
+            child: Row(
+              children: [
+                const Icon(Icons.water_drop_rounded, color: Color(0xFF0EA5E9), size: 24),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Today\'s Hydration', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      Text(
+                        '$waterDrank / $waterTarget glasses',
+                        key: const Key('health_water_count'),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Decrease water',
+                  icon: const Icon(Icons.remove_circle_outline_rounded),
+                  onPressed: waterDrank <= 0
+                      ? null
+                      : () async {
+                          final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+                          await ref.read(healthRepositoryProvider).updateWaterGlasses(todayKey, waterDrank - 1);
+                          LifeOsSync.invalidateHealth(ref);
+                        },
+                ),
+                IconButton(
+                  key: const Key('health_water_add_btn'),
+                  tooltip: 'Add glass',
+                  icon: const Icon(Icons.add_circle_rounded, color: Color(0xFF0EA5E9)),
+                  onPressed: () async {
+                    final todayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+                    await ref.read(healthRepositoryProvider).updateWaterGlasses(todayKey, waterDrank + 1);
+                    LifeOsSync.invalidateHealth(ref);
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+
+          // 2. Weekly Summary Card
+          CosmicCard(
+            key: const Key('health_weekly_summary'),
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'WEEKLY SUMMARY',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            avgSleepMin > 0 ? '${avgSleepMin ~/ 60}h ${avgSleepMin % 60}m' : '--',
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          ),
+                          const Text('Avg Sleep (7d)', style: TextStyle(fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$weekWorkouts',
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          ),
+                          const Text('Workouts (7d)', style: TextStyle(fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            vitalsAsync.value?.bmi != null ? vitalsAsync.value!.bmi!.toStringAsFixed(1) : '--',
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          ),
+                          const Text('Latest BMI', style: TextStyle(fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // 3. Domain Sections (Sleep, Vitals, Workouts, Meals, Products)
+          _buildSectionTile(
+            title: 'Sleep Logs',
+            subtitle: lastSleep != null
+                ? 'Last: ${lastSleep.durationMinutes ~/ 60}h ${lastSleep.durationMinutes % 60}m (${lastSleep.qualityRating}/5 ★)'
+                : 'No sleep logged yet',
+            icon: Icons.bedtime_rounded,
+            color: const Color(0xFF8B5CF6),
+            actionLabel: 'Log',
+            onAction: _showLogSleepDialog,
+            detailBuilder: () => _buildSleepTab(isDark, primary),
+          ),
+          const SizedBox(height: 8),
+          _buildSectionTile(
+            title: 'Vitals & BMI',
+            subtitle: vitalsAsync.value?.weightKg != null
+                ? '${vitalsAsync.value!.weightKg} kg • BP ${vitalsAsync.value!.systolic ?? '--'}/${vitalsAsync.value!.diastolic ?? '--'}'
+                : 'Log height, weight & BP',
+            icon: Icons.monitor_heart_rounded,
+            color: AppColors.urgent,
+            actionLabel: 'Log',
+            onAction: () => _showLogVitalsDialog(vitalsAsync.value),
+            detailBuilder: () => _buildVitalsTab(isDark, primary),
+          ),
+          const SizedBox(height: 8),
+          _buildSectionTile(
+            title: 'Workouts',
+            subtitle: '${(workoutsAsync.value ?? []).length} sessions logged',
+            icon: Icons.fitness_center_rounded,
+            color: AppColors.accent,
+            actionLabel: 'Add',
+            onAction: _showAddWorkoutDialog,
+            detailBuilder: () => _buildWorkoutsTab(isDark, primary),
+          ),
+          const SizedBox(height: 8),
+          _buildSectionTile(
+            title: 'Diet & Meals',
+            subtitle: '$todayCalories kcal today',
+            icon: Icons.restaurant_rounded,
+            color: AppColors.warning,
+            actionLabel: 'Add',
+            onAction: _showAddMealDialog,
+            detailBuilder: () => _buildDietTab(isDark, primary),
+          ),
+          const SizedBox(height: 8),
+          _buildSectionTile(
+            title: 'Products & Supplements',
+            subtitle: '${(productsAsync.value ?? []).length} active items',
+            icon: Icons.medication_rounded,
+            color: primary,
+            actionLabel: 'Add',
+            onAction: _showAddProductDialog,
+            detailBuilder: () => _buildProductsTab(isDark, primary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTile({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required String actionLabel,
+    required VoidCallback onAction,
+    required Widget Function() detailBuilder,
+  }) {
+    return CosmicCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: Text(title)),
+              body: detailBuilder(),
+            ),
+          ),
+        );
+      },
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                Text(subtitle, style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onAction,
+            child: Text(actionLabel),
+          ),
         ],
       ),
     );

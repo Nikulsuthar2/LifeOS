@@ -136,20 +136,13 @@ class _TaskViewSheetState extends ConsumerState<TaskViewSheet> {
         maxHeight: MediaQuery.of(context).size.height * 0.88,
       ),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         border: Border(
           top: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
+            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
           ),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.1),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
       ),
       child: SafeArea(
         top: false,
@@ -570,9 +563,7 @@ class _TaskViewSheetState extends ConsumerState<TaskViewSheet> {
                       },
                       style: FilledButton.styleFrom(
                         backgroundColor: primary,
-                        foregroundColor: ThemeData.estimateBrightnessForColor(primary) == Brightness.light
-                            ? const Color(0xFF141416)
-                            : Colors.white,
+                        foregroundColor: Theme.of(context).colorScheme.onPrimary,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class Milestone {
   final String id;
   final String goalId;
@@ -57,6 +59,7 @@ class Goal {
   final String category;
   final DateTime? targetDate;
   final String status; // 'active', 'completed', 'paused'
+  final List<String> skillTags;
   final DateTime createdAt;
   final List<Milestone> milestones;
 
@@ -67,6 +70,7 @@ class Goal {
     this.category = 'Career',
     this.targetDate,
     this.status = 'active',
+    this.skillTags = const [],
     DateTime? createdAt,
     this.milestones = const [],
   }) : createdAt = createdAt ?? DateTime.now();
@@ -83,6 +87,7 @@ class Goal {
     String? category,
     DateTime? targetDate,
     String? status,
+    List<String>? skillTags,
     DateTime? createdAt,
     List<Milestone>? milestones,
   }) {
@@ -93,6 +98,7 @@ class Goal {
       category: category ?? this.category,
       targetDate: targetDate ?? this.targetDate,
       status: status ?? this.status,
+      skillTags: skillTags ?? this.skillTags,
       createdAt: createdAt ?? this.createdAt,
       milestones: milestones ?? this.milestones,
     );
@@ -106,11 +112,19 @@ class Goal {
       'category': category,
       'target_date': targetDate?.toIso8601String(),
       'status': status,
+      'skill_tags': jsonEncode(skillTags),
       'created_at': createdAt.toIso8601String(),
     };
   }
 
   factory Goal.fromMap(Map<String, dynamic> map, {List<Milestone> milestones = const []}) {
+    List<String> parsedTags = const [];
+    final rawTags = map['skill_tags'];
+    if (rawTags is String && rawTags.isNotEmpty) {
+      try {
+        parsedTags = (jsonDecode(rawTags) as List).map((e) => e.toString()).toList();
+      } catch (_) {}
+    }
     return Goal(
       id: map['id'] as String,
       title: map['title'] as String,
@@ -118,6 +132,7 @@ class Goal {
       category: (map['category'] as String?) ?? 'Career',
       targetDate: map['target_date'] != null ? DateTime.tryParse(map['target_date'] as String) : null,
       status: (map['status'] as String?) ?? 'active',
+      skillTags: parsedTags,
       createdAt: map['created_at'] != null ? DateTime.parse(map['created_at'] as String) : DateTime.now(),
       milestones: milestones,
     );

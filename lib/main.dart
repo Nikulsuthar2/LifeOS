@@ -1,5 +1,6 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/database/app_database.dart';
 import 'core/theme/app_theme.dart';
@@ -44,6 +45,13 @@ class LifeOsApp extends ConsumerWidget {
             customAccent: themeSettings.accentColor,
           ),
           themeMode: themeSettings.themeMode,
+          builder: (context, child) {
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value: isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: const MainNavigationShell(),
         );
       },

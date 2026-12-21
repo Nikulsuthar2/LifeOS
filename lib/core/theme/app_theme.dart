@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_tokens.dart';
+import 'app_typography.dart';
 
 class AppTheme {
   static ThemeData get darkTheme => buildDarkTheme();
@@ -10,29 +11,40 @@ class AppTheme {
   static ThemeData buildDarkTheme({ColorScheme? dynamicScheme, Color? customAccent}) {
     final primary = dynamicScheme?.primary ?? customAccent ?? AppColors.primary;
     final secondary = dynamicScheme?.secondary ?? AppColors.secondary;
+    final onPrimary = dynamicScheme?.onPrimary ??
+        (ThemeData.estimateBrightnessForColor(primary) == Brightness.light
+            ? const Color(0xFF0E0F13)
+            : Colors.white);
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
+      fontFamily: AppTypography.fontFamily,
       scaffoldBackgroundColor: AppColors.darkBackground,
+      textTheme: TextTheme(
+        headlineMedium: AppTypography.display(),
+        titleMedium: AppTypography.title(),
+        bodyMedium: AppTypography.body(),
+        bodySmall: AppTypography.caption(),
+        labelMedium: AppTypography.caption(),
+      ),
       colorScheme: ColorScheme.dark(
         primary: primary,
         onPrimary: dynamicScheme?.onPrimary ??
             (ThemeData.estimateBrightnessForColor(primary) == Brightness.light
-                ? const Color(0xFF141416)
+                ? const Color(0xFF0E0F13)
                 : Colors.white),
-        primaryContainer: primary.withValues(alpha: 0.22),
-        onPrimaryContainer: Colors.white,
+        primaryContainer: primary.withValues(alpha: 0.16),
+        onPrimaryContainer: AppColors.darkTextPrimary,
         secondary: secondary,
         onSecondary: Colors.white,
-        secondaryContainer: secondary.withValues(alpha: 0.2),
-        onSecondaryContainer: Colors.white,
+        secondaryContainer: secondary.withValues(alpha: 0.16),
+        onSecondaryContainer: AppColors.darkTextPrimary,
         surface: AppColors.darkSurface,
-        surfaceContainerLow: const Color(0xFF0F0F12),
+        surfaceContainerLow: AppColors.darkBackground,
         surfaceContainer: AppColors.darkCard,
         surfaceContainerHigh: AppColors.darkCardElevated,
-        surfaceContainerHighest: const Color(0xFF222226),
+        surfaceContainerHighest: AppColors.darkCardElevated,
         outline: AppColors.darkBorder,
         outlineVariant: AppColors.darkBorderSubtle,
       ),
@@ -40,32 +52,52 @@ class AppTheme {
         color: AppColors.darkCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           side: const BorderSide(color: AppColors.darkBorder, width: 1),
         ),
         margin: EdgeInsets.zero,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.darkBackground,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        iconTheme: IconThemeData(color: AppColors.darkTextPrimary),
-        titleTextStyle: TextStyle(
-          color: AppColors.darkTextPrimary,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        iconTheme: const IconThemeData(color: AppColors.darkTextPrimary),
+        titleTextStyle: AppTypography.title(),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.darkSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.darkSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: AppColors.darkBorder, width: 1),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: Colors.white,
+          foregroundColor: onPrimary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, letterSpacing: -0.1),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: onPrimary,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -105,7 +137,7 @@ class AppTheme {
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
-        foregroundColor: Colors.white,
+        foregroundColor: onPrimary,
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
       ),
@@ -137,16 +169,19 @@ class AppTheme {
 
   static ThemeData buildLightTheme({ColorScheme? dynamicScheme, Color? customAccent}) {
     final primary = dynamicScheme?.primary ?? customAccent ?? AppColors.primary;
+    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
+        ? Colors.white
+        : AppColors.darkBackground;
     final secondary = dynamicScheme?.secondary ?? AppColors.secondary;
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
+      fontFamily: AppTypography.fontFamily,
       scaffoldBackgroundColor: AppColors.lightBackground,
       colorScheme: ColorScheme.light(
         primary: primary,
-        onPrimary: Colors.white,
+        onPrimary: onPrimary,
         primaryContainer: primary.withValues(alpha: 0.14),
         onPrimaryContainer: primary,
         secondary: secondary,
@@ -165,32 +200,52 @@ class AppTheme {
         color: AppColors.lightCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           side: const BorderSide(color: AppColors.lightBorder, width: 1),
         ),
         margin: EdgeInsets.zero,
       ),
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.lightBackground,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        iconTheme: IconThemeData(color: AppColors.lightTextPrimary),
-        titleTextStyle: TextStyle(
-          color: AppColors.lightTextPrimary,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        iconTheme: const IconThemeData(color: AppColors.lightTextPrimary),
+        titleTextStyle: AppTypography.title(color: AppColors.lightTextPrimary),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.lightSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.lightSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: const BorderSide(color: AppColors.lightBorder, width: 1),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: primary,
-          foregroundColor: Colors.white,
+          foregroundColor: onPrimary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, letterSpacing: -0.1),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: onPrimary,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -230,7 +285,7 @@ class AppTheme {
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: primary,
-        foregroundColor: Colors.white,
+        foregroundColor: onPrimary,
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
       ),

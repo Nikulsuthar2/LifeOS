@@ -104,6 +104,8 @@ class DatabaseSchema {
       color INTEGER DEFAULT 4284704497,
       icon TEXT DEFAULT 'school',
       status TEXT DEFAULT 'active',
+      goal_id TEXT,
+      skill_tags TEXT DEFAULT '[]',
       created_at TEXT NOT NULL
     );
     ''',
@@ -160,6 +162,7 @@ class DatabaseSchema {
       category TEXT DEFAULT 'Career',
       target_date TEXT,
       status TEXT DEFAULT 'active',
+      skill_tags TEXT DEFAULT '[]',
       created_at TEXT NOT NULL
     );
     ''',
@@ -218,6 +221,7 @@ class DatabaseSchema {
       content TEXT NOT NULL DEFAULT '',
       folder TEXT DEFAULT 'General',
       tags TEXT DEFAULT '[]',
+      entry_type TEXT DEFAULT 'note',
       is_pinned INTEGER DEFAULT 0,
       color INTEGER DEFAULT 0,
       created_at TEXT NOT NULL,
@@ -425,6 +429,8 @@ class DatabaseSchema {
       progress TEXT DEFAULT '',
       priority_order INTEGER DEFAULT 0,
       season_id TEXT,
+      goal_id TEXT,
+      project_id TEXT,
       is_completed INTEGER DEFAULT 0,
       completed_at TEXT,
       created_at TEXT NOT NULL,
@@ -459,6 +465,10 @@ class DatabaseSchema {
     'CREATE INDEX IF NOT EXISTS idx_hub_items_media_type ON hub_items(media_type);',
     'CREATE INDEX IF NOT EXISTS idx_hub_items_topic ON hub_items(topic_category);',
     'CREATE INDEX IF NOT EXISTS idx_hub_seasons_status ON hub_seasons(status);',
+    'CREATE INDEX IF NOT EXISTS idx_roadmaps_goal ON roadmaps(goal_id);',
+    'CREATE INDEX IF NOT EXISTS idx_notes_entry_type ON notes(entry_type);',
+    'CREATE INDEX IF NOT EXISTS idx_hub_items_goal ON hub_items(goal_id);',
+    'CREATE INDEX IF NOT EXISTS idx_hub_items_project ON hub_items(project_id);',
   ];
 }
 

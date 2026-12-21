@@ -185,7 +185,7 @@ void main() {
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
   });
 
-  testWidgets('MainNavigationShell renders glassmorphic bar with Home, Tasks, Habits, More and prominent center Add button without Add label', (WidgetTester tester) async {
+  testWidgets('MainNavigationShell renders glassmorphic bar with Today, Plan, Hub, Health and prominent center Capture button', (WidgetTester tester) async {
     await tester.pumpWidget(
       const ProviderScope(
         child: MaterialApp(
@@ -196,14 +196,14 @@ void main() {
     await tester.pump();
 
     // Verify 4 tab destination labels are present
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Tasks'), findsOneWidget);
-    expect(find.text('Habits'), findsOneWidget);
-    expect(find.text('More'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Plan'), findsOneWidget);
+    expect(find.text('Hub'), findsOneWidget);
+    expect(find.text('Health'), findsOneWidget);
 
-    // Verify prominent center Add button with add_rounded icon and hidden text label
+    // Verify prominent center Capture button with add_rounded icon and hidden text label
     expect(find.byIcon(Icons.add_rounded), findsOneWidget);
-    expect(find.text('Add'), findsNothing);
+    expect(find.text('Capture'), findsNothing);
   });
 
   testWidgets('TaskViewSheet renders read-only task details and two action buttons', (WidgetTester tester) async {

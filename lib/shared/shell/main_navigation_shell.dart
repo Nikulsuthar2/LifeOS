@@ -2,11 +2,11 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
-import '../../features/dashboard/screens/dashboard_screen.dart';
-import '../../features/settings/screens/more_screen.dart';
-import '../../features/tasks/screens/tasks_screen.dart';
-import '../../features/track/habits/screens/habits_screen.dart';
-import '../widgets/quick_action_grid_sheet.dart';
+import '../../features/health/screens/health_screen.dart';
+import '../../features/knowledge_hub/screens/knowledge_hub_screen.dart';
+import '../../features/plan/screens/plan_screen.dart';
+import '../../features/today/screens/today_screen.dart';
+import '../widgets/unified_capture_sheet.dart';
 
 class NavigationTabNotifier extends Notifier<int> {
   @override
@@ -28,11 +28,11 @@ class MainNavigationShell extends ConsumerStatefulWidget {
 
 class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
   final List<Widget> _screens = const [
-    DashboardScreen(),
-    TasksScreen(),
-    SizedBox.shrink(), // Index 2 is the center action trigger
-    HabitsScreen(),
-    MoreScreen(),
+    TodayScreen(),
+    PlanScreen(),
+    SizedBox.shrink(), // Index 2 is the center Capture trigger
+    KnowledgeHubScreen(),
+    HealthScreen(),
   ];
 
   @override
@@ -71,41 +71,41 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
               children: [
                 _buildNavItem(
                   index: 0,
-                  icon: Icons.dashboard_outlined,
-                  selectedIcon: Icons.dashboard_rounded,
-                  label: 'Home',
+                  icon: Icons.today_outlined,
+                  selectedIcon: Icons.today_rounded,
+                  label: 'Today',
                   isSelected: currentIndex == 0,
                   primary: primary,
                   isDark: isDark,
                 ),
                 _buildNavItem(
                   index: 1,
-                  icon: Icons.check_circle_outline_rounded,
-                  selectedIcon: Icons.check_circle_rounded,
-                  label: 'Tasks',
+                  icon: Icons.flag_outlined,
+                  selectedIcon: Icons.flag_rounded,
+                  label: 'Plan',
                   isSelected: currentIndex == 1,
                   primary: primary,
                   isDark: isDark,
                 ),
-                // Center Prominent Add Button (Bigger, elevated, hidden label)
+                // Center Prominent Capture Button (Bigger, elevated, hidden label)
                 _buildCenterAddButton(
                   context: context,
                   primary: primary,
                 ),
                 _buildNavItem(
                   index: 3,
-                  icon: Icons.bolt_outlined,
-                  selectedIcon: Icons.bolt_rounded,
-                  label: 'Habits',
+                  icon: Icons.hub_outlined,
+                  selectedIcon: Icons.hub_rounded,
+                  label: 'Hub',
                   isSelected: currentIndex == 3,
                   primary: primary,
                   isDark: isDark,
                 ),
                 _buildNavItem(
                   index: 4,
-                  icon: Icons.more_horiz_rounded,
-                  selectedIcon: Icons.more_horiz_rounded,
-                  label: 'More',
+                  icon: Icons.favorite_outline_rounded,
+                  selectedIcon: Icons.favorite_rounded,
+                  label: 'Health',
                   isSelected: currentIndex == 4,
                   primary: primary,
                   isDark: isDark,
@@ -179,11 +179,12 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
         : Colors.white;
 
     return Tooltip(
-      message: 'Create new',
+      message: 'Capture',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => QuickActionGridSheet.show(context),
+          key: const Key('center_capture_button'),
+          onTap: () => UnifiedCaptureSheet.show(context),
           borderRadius: BorderRadius.circular(18),
           child: Container(
             width: 52,

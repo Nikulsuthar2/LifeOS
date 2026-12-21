@@ -24,9 +24,6 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
-    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
-        ? const Color(0xFF141416)
-        : Colors.white;
 
     final routineAsync = ref.watch(filteredRoutineBlocksProvider);
     final selectedWeekday = ref.watch(selectedRoutineWeekdayProvider);
@@ -61,13 +58,6 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
           ),
           const SizedBox(width: 6),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddEditBlockSheet(),
-        backgroundColor: primary,
-        foregroundColor: onPrimary,
-        icon: Icon(Icons.add_rounded, color: onPrimary),
-        label: Text('Add Block', style: TextStyle(fontWeight: FontWeight.w700, color: onPrimary)),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,7 +171,7 @@ class _RoutineScreenState extends ConsumerState<RoutineScreen> {
                           const Text('No blocks for this day', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                           const SizedBox(height: 6),
                           Text(
-                            'Tap Add Block to customize this day\'s 24-hour routine.',
+                            'Tap + above to customize this day\'s 24-hour routine.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 13,

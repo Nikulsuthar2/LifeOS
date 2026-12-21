@@ -147,7 +147,7 @@ class ActiveZoneView extends ConsumerWidget {
                 .map((m) => Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF18181B) : Colors.white,
+                        color: isDark ? AppColors.darkCardElevated : AppColors.lightSurface,
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: color.withValues(alpha: 0.3)),
                       ),
@@ -169,11 +169,11 @@ class ActiveZoneView extends ConsumerWidget {
 
   Widget _buildEmptySlotHint(String text, bool isDark) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.cardPadding),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161618) : const Color(0xFFF7F7FA),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? const Color(0xFF27272A) : const Color(0xFFE4E4E7)),
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
       ),
       child: Text(
         text,

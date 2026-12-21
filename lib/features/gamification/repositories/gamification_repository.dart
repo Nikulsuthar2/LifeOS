@@ -83,6 +83,64 @@ class GamificationRepository {
     return updated;
   }
 
+  /// Manually add or deduct XP (e.g. to correct a mistaken XP award).
+  Future<GamificationProfile> adjustXp(int delta, String reason) async {
+    final db = await _db;
+    final profile = await getProfile();
+
+    final log = GamificationXpLog(
+      id: _uuid.v4(),
+      amount: delta,
+      sourceModule: 'manual',
+      reason: reason.trim().isEmpty ? 'Manual XP adjustment' : reason.trim(),
+      createdAt: DateTime.now(),
+    );
+    await db.insert('gamification_xp_logs', log.toMap());
+
+    final newTotalXp = (profile.totalXp + delta).clamp(0, 9999999);
+    final newLevel = (newTotalXp ~/ 100) + 1;
+    final updated = profile.copyWith(
+      totalXp: newTotalXp,
+      currentLevel: newLevel,
+      updatedAt: DateTime.now(),
+    );
+
+    await db.update(
+      'gamification_profile',
+      updated.toMap(),
+      where: 'id = ?',
+      whereArgs: [profile.id],
+    );
+    return updated;
+  }
+
+  /// Reverts and deletes a specific XP log entry, updating total XP and level.
+  Future<GamificationProfile> deleteXpLog(String logId) async {
+    final db = await _db;
+    final profile = await getProfile();
+    final rows = await db.query('gamification_xp_logs', where: 'id = ?', whereArgs: [logId]);
+    if (rows.isEmpty) return profile;
+
+    final amount = (rows.first['xp_amount'] as int?) ?? 0;
+    await db.delete('gamification_xp_logs', where: 'id = ?', whereArgs: [logId]);
+
+    final newTotalXp = (profile.totalXp - amount).clamp(0, 9999999);
+    final newLevel = (newTotalXp ~/ 100) + 1;
+    final updated = profile.copyWith(
+      totalXp: newTotalXp,
+      currentLevel: newLevel,
+      updatedAt: DateTime.now(),
+    );
+
+    await db.update(
+      'gamification_profile',
+      updated.toMap(),
+      where: 'id = ?',
+      whereArgs: [profile.id],
+    );
+    return updated;
+  }
+
   Future<void> _checkAndUnlockBadges(Database db, GamificationProfile profile) async {
     final nowStr = DateTime.now().toIso8601String();
 

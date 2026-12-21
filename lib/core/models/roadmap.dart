@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 enum TopicStatus {
   locked,
   available,
@@ -325,6 +327,8 @@ class Roadmap {
   final int color;
   final String icon;
   final String status; // 'active', 'paused', 'completed'
+  final String? goalId;
+  final List<String> skillTags;
   final DateTime createdAt;
   final List<RoadmapStage> stages;
 
@@ -336,6 +340,8 @@ class Roadmap {
     this.color = 0xFF6366F1,
     this.icon = 'school',
     this.status = 'active',
+    this.goalId,
+    this.skillTags = const [],
     DateTime? createdAt,
     this.stages = const [],
   }) : createdAt = createdAt ?? DateTime.now();
@@ -380,6 +386,8 @@ class Roadmap {
     int? color,
     String? icon,
     String? status,
+    String? goalId,
+    List<String>? skillTags,
     DateTime? createdAt,
     List<RoadmapStage>? stages,
   }) {
@@ -391,6 +399,8 @@ class Roadmap {
       color: color ?? this.color,
       icon: icon ?? this.icon,
       status: status ?? this.status,
+      goalId: goalId ?? this.goalId,
+      skillTags: skillTags ?? this.skillTags,
       createdAt: createdAt ?? this.createdAt,
       stages: stages ?? this.stages,
     );
@@ -405,11 +415,20 @@ class Roadmap {
       'color': color,
       'icon': icon,
       'status': status,
+      'goal_id': goalId,
+      'skill_tags': jsonEncode(skillTags),
       'created_at': createdAt.toIso8601String(),
     };
   }
 
   factory Roadmap.fromMap(Map<String, dynamic> map, {List<RoadmapStage> stages = const []}) {
+    List<String> parsedTags = const [];
+    final rawTags = map['skill_tags'];
+    if (rawTags is String && rawTags.isNotEmpty) {
+      try {
+        parsedTags = (jsonDecode(rawTags) as List).map((e) => e.toString()).toList();
+      } catch (_) {}
+    }
     return Roadmap(
       id: map['id'] as String,
       title: map['title'] as String,
@@ -418,6 +437,8 @@ class Roadmap {
       color: (map['color'] as int?) ?? 0xFF6366F1,
       icon: (map['icon'] as String?) ?? 'school',
       status: (map['status'] as String?) ?? 'active',
+      goalId: map['goal_id'] as String?,
+      skillTags: parsedTags,
       createdAt: map['created_at'] != null ? DateTime.parse(map['created_at'] as String) : DateTime.now(),
       stages: stages,
     );

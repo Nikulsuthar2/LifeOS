@@ -181,13 +181,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Knowledge & Project Hub'), findsOneWidget);
+      expect(find.text('Hub'), findsOneWidget);
       expect(find.text('Season 01: Systems'), findsOneWidget);
       expect(find.textContaining('00 Inbox'), findsOneWidget);
       expect(find.textContaining('01 Active'), findsOneWidget);
       expect(find.textContaining('02 Waiting'), findsOneWidget);
       expect(find.text('03 Vault'), findsOneWidget);
-      expect(find.text('04 Archive'), findsOneWidget);
+      expect(find.text('Notes & Journal'), findsOneWidget);
+      expect(find.byKey(const Key('hub_archive_filter_btn')), findsOneWidget);
       expect(find.text('Designing Data-Intensive Applications'), findsOneWidget);
     });
 

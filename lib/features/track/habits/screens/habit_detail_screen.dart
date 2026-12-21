@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/models/habit.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../providers/habit_provider.dart';
 
 class HabitDetailScreen extends ConsumerStatefulWidget {
@@ -1163,29 +1164,61 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
             children: [
               ...HabitCategoryPresets.all.map((cat) {
                 final isSelected = _selectedCategory.toLowerCase() == cat.name.toLowerCase();
-                return ChoiceChip(
-                  avatar: Icon(cat.icon, size: 14, color: isSelected ? Colors.white : Color(cat.color)),
-                  label: Text(cat.name),
-                  selected: isSelected,
-                  selectedColor: Color(cat.color),
-                  labelStyle: TextStyle(
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                final catColor = Color(cat.color);
+                return InkWell(
+                  onTap: () => _onCategorySelected(cat),
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? catColor.withValues(alpha: 0.16)
+                          : (isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                      border: Border.all(
+                        color: isSelected
+                            ? catColor
+                            : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                        width: 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(cat.icon, size: 14, color: isSelected ? catColor : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
+                        const SizedBox(width: 6),
+                        Text(
+                          cat.name,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                            color: isSelected ? catColor : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  onSelected: (val) {
-                    if (val) _onCategorySelected(cat);
-                  },
                 );
               }),
               if (currentCategoryItem.isCustom)
-                ChoiceChip(
-                  avatar: const Icon(Icons.star, size: 14, color: Colors.white),
-                  label: Text(_selectedCategory),
-                  selected: true,
-                  selectedColor: Color(_selectedColor),
-                  labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                  onSelected: (_) {},
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Color(_selectedColor).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                    border: Border.all(color: Color(_selectedColor), width: 1),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.star_rounded, size: 14, color: Color(_selectedColor)),
+                      const SizedBox(width: 6),
+                      Text(
+                        _selectedCategory,
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(_selectedColor)),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -1460,16 +1493,26 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
           const SizedBox(height: 24),
 
           // Primary Save Changes Button
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Color(_selectedColor),
-              minimumSize: const Size.fromHeight(48),
-            ),
-            onPressed: _saveHabit,
-            child: Text(
-              widget.isNew ? 'Create Habit' : 'Save Changes',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
+          Builder(
+            builder: (context) {
+              final btnColor = Color(_selectedColor);
+              final fgColor = ThemeData.estimateBrightnessForColor(btnColor) == Brightness.light
+                  ? AppColors.darkBackground
+                  : Colors.white;
+              return FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: btnColor,
+                  foregroundColor: fgColor,
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.inner)),
+                ),
+                onPressed: _saveHabit,
+                child: Text(
+                  widget.isNew ? 'Create Habit' : 'Save Changes',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fgColor),
+                ),
+              );
+            },
           ),
 
           if (!widget.isNew && _currentHabit.id.isNotEmpty) ...[

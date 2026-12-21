@@ -193,33 +193,35 @@ class UnifiedLifeScoreHeatmapCard extends ConsumerWidget {
 
                     return Column(
                       children: [
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: List.generate(weeksCount, (weekIdx) {
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 3.5),
-                                child: Column(
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            const gap = 4.0;
+                            final cellSize = ((constraints.maxWidth - (weeksCount - 1) * gap) / weeksCount)
+                                .clamp(8.0, 28.0);
+                            return Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: List.generate(weeksCount, (weekIdx) {
+                                return Column(
                                   children: List.generate(7, (dayIdx) {
                                     final itemIdx = weekIdx * 7 + dayIdx;
                                     if (itemIdx >= totalDays) {
-                                      return const SizedBox(width: 10, height: 10);
+                                      return SizedBox(width: cellSize, height: cellSize);
                                     }
                                     final count = daysList[itemIdx].value;
                                     return Container(
-                                      margin: const EdgeInsets.only(bottom: 3.5),
-                                      width: 10,
-                                      height: 10,
+                                      margin: EdgeInsets.only(bottom: dayIdx < 6 ? gap : 0),
+                                      width: cellSize,
+                                      height: cellSize,
                                       decoration: BoxDecoration(
                                         color: _getHeatmapColor(count, isDark),
-                                        borderRadius: BorderRadius.circular(2.5),
+                                        borderRadius: BorderRadius.circular(3),
                                       ),
                                     );
                                   }),
-                                ),
-                              );
-                            }),
-                          ),
+                                );
+                              }),
+                            );
+                          },
                         ),
                         const SizedBox(height: 6),
                         Row(
