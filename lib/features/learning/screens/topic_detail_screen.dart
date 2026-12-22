@@ -7,6 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/cosmic_widgets.dart';
 import '../../knowledge_hub/providers/knowledge_hub_provider.dart';
+import '../../settings/screens/settings_screen.dart';
 import '../providers/roadmap_provider.dart';
 import '../../tasks/providers/task_provider.dart';
 import '../../track/focus/providers/focus_provider.dart';
@@ -51,7 +52,7 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
       case TopicStatus.completed:
         return AppColors.success;
       case TopicStatus.inProgress:
-        return AppColors.primaryLight;
+        return Theme.of(context).colorScheme.primary;
       case TopicStatus.available:
         return AppColors.secondary;
       case TopicStatus.locked:
@@ -188,6 +189,7 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
     switch (mediaType) {
       case HubMediaType.video:
       case HubMediaType.reel:
+      case HubMediaType.watchlist:
         return 'video';
       case HubMediaType.book:
         return 'book';
@@ -195,6 +197,7 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
         return 'doc';
       case HubMediaType.tool:
       case HubMediaType.project:
+      case HubMediaType.bucket:
         return 'url';
     }
   }
@@ -471,7 +474,23 @@ class _TopicDetailScreenState extends ConsumerState<TopicDetailScreen> {
             tooltip: 'Edit Topic',
             onPressed: _showEditTopicDialog,
           ),
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+          const SizedBox(width: 4),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            height: 1,
+            color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+          ),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),

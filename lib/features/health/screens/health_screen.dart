@@ -6,10 +6,10 @@ import '../../../core/models/health.dart';
 import '../../../core/providers/lifeos_sync.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/cosmic_widgets.dart';
 import '../../../core/widgets/design_system.dart';
 import '../../../shared/widgets/app_modules_drawer.dart';
+import '../../../shared/widgets/main_tab_app_bar.dart';
 import '../providers/health_provider.dart';
 import '../repositories/health_repository.dart';
 
@@ -467,24 +467,11 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
     final todayCalories = (mealsAsync.value ?? []).fold<int>(0, (s, m) => s + m.calories);
 
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     return Scaffold(
       backgroundColor: bg,
       drawer: const AppModulesDrawer(),
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            tooltip: 'Modules',
-            icon: Icon(Icons.menu_rounded, color: textSecondary),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          ),
-        ),
-        title: Text('Health', style: AppTypography.display(color: textPrimary)),
-      ),
+      appBar: const MainTabAppBar(title: 'Health'),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.screenHorizontal,

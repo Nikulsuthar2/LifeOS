@@ -49,6 +49,8 @@ class KnowledgeHubRepository {
         case HubMediaType.reel:
         case HubMediaType.article:
         case HubMediaType.tool:
+        case HubMediaType.bucket:
+        case HubMediaType.watchlist:
           return null;
       }
     } else {

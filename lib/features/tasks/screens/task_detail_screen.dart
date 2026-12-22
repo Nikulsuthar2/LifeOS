@@ -231,7 +231,7 @@ class _TaskDetailScreenState extends ConsumerState<TaskDetailScreen> {
         backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(

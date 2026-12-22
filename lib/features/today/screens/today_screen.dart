@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../core/models/habit.dart';
 import '../../../core/models/task.dart';
 import '../../../core/providers/lifeos_sync.dart';
 import '../../../core/theme/app_colors.dart';
@@ -10,13 +12,13 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_utils.dart';
 import '../../../core/widgets/design_system.dart';
 import '../../../shared/widgets/app_modules_drawer.dart';
+import '../../../shared/widgets/main_tab_app_bar.dart';
 import '../../../shared/widgets/unified_capture_sheet.dart';
 import '../../health/providers/health_provider.dart';
 import '../../health/repositories/health_repository.dart';
 import '../../health/screens/health_screen.dart';
 import '../../routine/providers/routine_provider.dart';
 import '../../routine/screens/routine_screen.dart';
-import '../../settings/screens/settings_screen.dart';
 import '../../tasks/providers/task_provider.dart';
 import '../../tasks/widgets/task_view_sheet.dart';
 import '../../tasks/widgets/week_calendar_bar.dart';
@@ -41,6 +43,26 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   final Map<String, bool> _periodExpandedOverrides = {};
+  Timer? _clockTimer;
+  int _lastMinute = DateTime.now().minute;
+
+  @override
+  void initState() {
+    super.initState();
+    _clockTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      final currentMinute = DateTime.now().minute;
+      if (currentMinute != _lastMinute && mounted) {
+        _lastMinute = currentMinute;
+        ref.invalidate(todayNowProvider);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _clockTimer?.cancel();
+    super.dispose();
+  }
 
   String _greeting() {
     final hour = DateTime.now().hour;
@@ -95,19 +117,46 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       child: Scaffold(
         backgroundColor: bg,
         drawer: const AppModulesDrawer(),
-      body: SafeArea(
-        child: RefreshIndicator(
+        appBar: MainTabAppBar(
+          title: dateStr,
+          settingsButtonKey: const Key('today_settings_button'),
+          titleWidget: InkWell(
+            key: const Key('today_calendar_toggle'),
+            onTap: () => ref.read(weekCalendarExpandedProvider.notifier).toggle(),
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.calendar_today_outlined, size: 16, color: textSecondary),
+                  const SizedBox(width: 8),
+                  Text(dateStr, style: AppTypography.title(color: textPrimary)),
+                  const SizedBox(width: 4),
+                  Icon(
+                    isCalendarExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      body: RefreshIndicator(
           color: primary,
           onRefresh: () async => LifeOsSync.invalidateAll(ref),
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              // 1. Header + Single Now/Next Spotlight + Filter Strip
+              // 1. Greeting + Compact Progress + Single Now/Next Spotlight + Filter Strip
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpacing.screenHorizontal,
-                    AppSpacing.lg,
+                    AppSpacing.md,
                     AppSpacing.screenHorizontal,
                     AppSpacing.md,
                   ),
@@ -117,83 +166,22 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Builder(
-                            builder: (ctx) => SizedBox(
-                              width: AppSpacing.minTapTarget,
-                              height: AppSpacing.minTapTarget,
-                              child: IconButton(
-                                tooltip: 'Modules',
-                                icon: Icon(Icons.menu_rounded, color: textSecondary),
-                                onPressed: () => Scaffold.of(ctx).openDrawer(),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                InkWell(
-                                  key: const Key('today_calendar_toggle'),
-                                  onTap: () => ref.read(weekCalendarExpandedProvider.notifier).toggle(),
-                                  borderRadius: BorderRadius.circular(AppRadius.sm),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(dateStr, style: AppTypography.caption(color: textSecondary)),
-                                        const SizedBox(width: AppSpacing.xs),
-                                        Icon(
-                                          isCalendarExpanded
-                                              ? Icons.keyboard_arrow_up_rounded
-                                              : Icons.keyboard_arrow_down_rounded,
-                                          size: 16,
-                                          color: textSecondary,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: AppSpacing.xs),
-                                Text(_greeting(), style: AppTypography.display(color: textPrimary)),
-                              ],
-                            ),
+                            child: Text(_greeting(), style: AppTypography.display(color: textPrimary)),
                           ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ProgressRing.header(
-                                key: const Key('today_progress_ring'),
-                                completed: progress.completed,
-                                total: progress.total,
-                              ),
-                              const SizedBox(height: 2),
-                              Text('Done', style: AppTypography.caption(color: textSecondary)),
-                            ],
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          SizedBox(
-                            width: AppSpacing.minTapTarget,
-                            height: AppSpacing.minTapTarget,
-                            child: IconButton(
-                              key: const Key('today_settings_button'),
-                              tooltip: 'Settings',
-                              icon: Icon(Icons.settings_outlined, color: textSecondary),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
-                                );
-                              },
-                            ),
+                          _TodayProgressPills(
+                            key: const Key('today_progress_ring'),
+                            tasksCompleted: progress.tasksCompleted,
+                            tasksTotal: progress.tasksTotal,
+                            habitsCompleted: progress.habitsCompleted,
+                            habitsTotal: progress.habitsTotal,
                           ),
                         ],
                       ),
 
                       if (isCalendarExpanded) ...[
                         const SizedBox(height: AppSpacing.md),
-                        const WeekCalendarBar(),
+                        const WeekCalendarBar(padding: EdgeInsets.zero),
                       ],
                       const SizedBox(height: AppSpacing.lg),
 
@@ -378,14 +366,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                                         category: AppCategory.fromString(h.category),
                                         isCompleted: item.isCompletedToday,
                                         onTap: () => HabitDetailScreen.open(context, habit: h),
-                                        trailing: _CompletionCheckbox(
+                                        trailing: _ThreeStateHabitCheckbox(
                                           key: Key('habit_toggle_${h.id}'),
-                                          isCompleted: item.isCompletedToday,
+                                          status: item.todayStatus,
                                           onTap: () async {
                                             HapticFeedback.lightImpact();
+                                            final dateKey = DateFormat('yyyy-MM-dd').format(selectedDate);
                                             await ref
                                                 .read(habitRepositoryProvider)
-                                                .toggleHabitCompletion(h.id);
+                                                .cycleHabitDayStatus(h.id, dateKey);
                                             LifeOsSync.invalidateHabits(ref);
                                           },
                                         ),
@@ -433,7 +422,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             ],
           ),
         ),
-      ),
       ),
     );
   }
@@ -489,26 +477,53 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
         switch (entry) {
           case RoutineBandEntry(:final block, :final nestedTasks):
+            final blockCat = AppCategory.fromString(block.category);
             periodRows.add(
               TimeBlockRow(
                 key: Key('routine_band_${block.id}'),
                 timeLabel: TimeUtils.formatTo12Hour(block.startTime),
                 title: block.title,
-                category: AppCategory.fromString(block.category),
+                category: blockCat,
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const RoutineScreen()),
                 ),
               ),
             );
-            for (final task in nestedTasks) {
+            if (nestedTasks.isNotEmpty) {
+              final nestedBg = isDark
+                  ? AppColors.darkCardElevated.withValues(alpha: 0.55)
+                  : AppColors.lightCardElevated.withValues(alpha: 0.75);
               periodRows.add(
-                Padding(
-                  padding: const EdgeInsets.only(left: AppSpacing.lg),
-                  child: _buildTaskRow(
-                    context,
-                    task,
-                    timeLabel: TimeUtils.formatTo12Hour(task.scheduledTime!),
+                Container(
+                  margin: const EdgeInsets.only(left: 12, bottom: AppSpacing.xs),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.xs, AppSpacing.xs, AppSpacing.xs),
+                  decoration: BoxDecoration(
+                    color: nestedBg,
+                    borderRadius: const BorderRadius.only(
+                      topRight: Radius.circular(AppRadius.sm),
+                      bottomRight: Radius.circular(AppRadius.sm),
+                    ),
+                    border: Border(
+                      left: BorderSide(
+                        color: blockCat.color.withValues(alpha: 0.55),
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                  child: Column(
+                    children: _withHairlineDividers(
+                      nestedTasks
+                          .map(
+                            (task) => _buildTaskRow(
+                              context,
+                              task,
+                              timeLabel: TimeUtils.formatTo12Hour(task.scheduledTime!),
+                            ),
+                          )
+                          .toList(),
+                      isDark: isDark,
+                    ),
                   ),
                 ),
               );
@@ -542,6 +557,18 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                     padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                     child: Row(
                       children: [
+                        Icon(
+                          period == 'Morning'
+                              ? Icons.wb_sunny_outlined
+                              : (period == 'Afternoon'
+                                  ? Icons.light_mode_outlined
+                                  : (period == 'Evening'
+                                      ? Icons.wb_twilight_rounded
+                                      : Icons.nights_stay_outlined)),
+                          size: 16,
+                          color: textSecondary,
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
                         Text(period, style: AppTypography.title(color: textPrimary)),
                         const SizedBox(width: AppSpacing.sm),
                         if (!isExpanded)
@@ -773,6 +800,60 @@ class _QuickActionPill extends StatelessWidget {
   }
 }
 
+class _TodayProgressPills extends StatelessWidget {
+  final int tasksCompleted;
+  final int tasksTotal;
+  final int habitsCompleted;
+  final int habitsTotal;
+
+  const _TodayProgressPills({
+    super.key,
+    required this.tasksCompleted,
+    required this.tasksTotal,
+    required this.habitsCompleted,
+    required this.habitsTotal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_circle_outline_rounded, size: 14, color: AppCategory.work.color),
+          const SizedBox(width: 4),
+          Text(
+            'Tasks $tasksCompleted/$tasksTotal',
+            style: AppTypography.tabular(AppTypography.caption(color: textPrimary)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7),
+            child: Container(width: 1, height: 12, color: border),
+          ),
+          Icon(Icons.repeat_rounded, size: 14, color: AppCategory.learning.color),
+          const SizedBox(width: 4),
+          Text(
+            'Habits $habitsCompleted/$habitsTotal',
+            style: AppTypography.tabular(AppTypography.caption(color: textSecondary)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CurrentTimeIndicator extends StatelessWidget {
   final int nowMinutes;
   const _CurrentTimeIndicator({required this.nowMinutes});
@@ -785,25 +866,96 @@ class _CurrentTimeIndicator extends StatelessWidget {
     final label = TimeUtils.formatTo12Hour('$h:$m');
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
         children: [
-          SizedBox(
-            width: 68,
-            child: Text(
-              label,
-              style: AppTypography.tabular(AppTypography.caption(color: primary)),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppRadius.pill),
+              border: Border.all(color: primary.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'Now · $label',
+                  style: AppTypography.tabular(
+                    AppTypography.caption(color: primary).copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
           ),
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(color: primary, shape: BoxShape.circle),
-          ),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Divider(height: 1, thickness: 1, color: primary),
+            child: Container(
+              height: 1.5,
+              color: primary.withValues(alpha: 0.5),
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ThreeStateHabitCheckbox extends StatelessWidget {
+  final HabitDayStatus status;
+  final VoidCallback onTap;
+
+  const _ThreeStateHabitCheckbox({
+    super.key,
+    required this.status,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final checkColor = Theme.of(context).colorScheme.onPrimary;
+    final borderColor = isDark ? AppColors.darkTextTertiary : AppColors.lightTextMuted;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    final isDone = status == HabitDayStatus.done;
+    final isFail = status == HabitDayStatus.fail;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: SizedBox(
+        width: AppSpacing.minTapTarget,
+        height: AppSpacing.minTapTarget,
+        child: Center(
+          child: AnimatedContainer(
+            duration: reduceMotion ? Duration.zero : AppDurations.fast,
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: isDone
+                  ? primary
+                  : (isFail ? AppColors.urgent.withValues(alpha: 0.16) : Colors.transparent),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: isDone ? primary : (isFail ? AppColors.urgent : borderColor),
+                width: 1.5,
+              ),
+            ),
+            child: isDone
+                ? Icon(Icons.check_rounded, size: 15, color: checkColor)
+                : (isFail
+                    ? const Icon(Icons.close_rounded, size: 15, color: AppColors.urgent)
+                    : null),
+          ),
+        ),
       ),
     );
   }

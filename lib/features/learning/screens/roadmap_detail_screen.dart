@@ -4,7 +4,8 @@ import 'package:uuid/uuid.dart';
 import '../../../core/models/roadmap.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/cosmic_widgets.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../settings/screens/settings_screen.dart';
 import '../providers/roadmap_provider.dart';
 import 'topic_detail_screen.dart';
 
@@ -309,108 +310,142 @@ class _RoadmapDetailScreenState extends ConsumerState<RoadmapDetailScreen> {
         final completedTopics = roadmap.completedTopicsCount;
         final progress = roadmap.progressPercentage;
 
+        final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+        final bg = Theme.of(context).scaffoldBackgroundColor;
+        final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+        final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
         return Scaffold(
+          backgroundColor: bg,
           appBar: AppBar(
-            title: Text(roadmap.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            backgroundColor: bg,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            titleSpacing: 4,
+            title: Text(roadmap.title, style: AppTypography.title(color: textPrimary)),
             actions: [
               IconButton(
-                icon: const Icon(Icons.edit_outlined, size: 20),
+                icon: Icon(Icons.edit_outlined, size: 20, color: textSecondary),
                 tooltip: 'Edit Roadmap',
                 onPressed: () => _showEditRoadmapDialog(roadmap),
               ),
               IconButton(
-                icon: const Icon(Icons.add),
+                icon: Icon(Icons.add_rounded, color: textPrimary),
                 tooltip: 'Add Stage',
                 onPressed: () => _showAddStageDialog(roadmap.id, roadmap.stages.length),
               ),
+              IconButton(
+                tooltip: 'Settings',
+                icon: Icon(Icons.settings_outlined, color: textSecondary),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                ),
+              ),
+              const SizedBox(width: 4),
             ],
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Container(height: 1, color: border),
+            ),
           ),
           body: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Overview Banner Card
-                CosmicCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          CosmicProgressRing(
-                            progress: progress,
-                            size: 56,
-                            strokeWidth: 5,
-                            gradientColors: [Color(roadmap.color), Color(roadmap.color).withValues(alpha: 0.7)],
-                            center: Text(
-                              '${(progress * 100).round()}%',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: Color(roadmap.color).withValues(alpha: 0.15),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    roadmap.category,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(roadmap.color),
-                                    ),
+                SizedBox(height: AppSpacing.lg),
+                // Flat Page Header Overview (no card wrapper)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              SizedBox(
+                                width: 56,
+                                height: 56,
+                                child: CircularProgressIndicator(
+                                  value: progress,
+                                  strokeWidth: 5,
+                                  backgroundColor: border,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    progress == 1.0
+                                        ? AppColors.success
+                                        : Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  '$completedTopics of $totalTopics topics completed',
-                                  style: TextStyle(
-                                    fontSize: 13,
+                              ),
+                              Text(
+                                '${(progress * 100).round()}%',
+                                style: AppTypography.tabular(
+                                  AppTypography.caption(color: textPrimary).copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                                   ),
                                 ),
-                                Text(
-                                  '${roadmap.stages.length} Stages',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      if (roadmap.description.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          roadmap.description,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$completedTopics of $totalTopics topics completed',
+                                style: AppTypography.body(color: textPrimary).copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${roadmap.stages.length} stage${roadmap.stages.length == 1 ? '' : 's'}',
+                                style: AppTypography.caption(color: textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                          ),
+                          child: Text(
+                            roadmap.category,
+                            style: AppTypography.caption(
+                              color: Theme.of(context).colorScheme.primary,
+                            ).copyWith(fontWeight: FontWeight.w600),
                           ),
                         ),
                       ],
+                    ),
+                    if (roadmap.description.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        roadmap.description,
+                        style: AppTypography.caption(color: textSecondary),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: AppSpacing.lg),
 
+                const SizedBox(height: AppSpacing.lg),
                 // Stages & Topics Accordion
                 Text(
                   'Learning Stages',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                  ),
+                  style: AppTypography.title(color: textPrimary),
                 ),
                 const SizedBox(height: 12),
 

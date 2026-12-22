@@ -127,6 +127,16 @@ class GoalRepository {
     );
   }
 
+  Future<void> updateProjectFeaturePriority(String featureId, String priority) async {
+    final db = await _db;
+    await db.update(
+      'project_features',
+      {'priority': priority},
+      where: 'id = ?',
+      whereArgs: [featureId],
+    );
+  }
+
   Future<void> deleteProjectFeature(String featureId) async {
     final db = await _db;
     await db.delete('project_features', where: 'id = ?', whereArgs: [featureId]);

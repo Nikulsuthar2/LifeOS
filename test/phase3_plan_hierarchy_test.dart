@@ -115,10 +115,11 @@ void main() {
       await tester.tap(find.byKey(const Key('plan_goal_card_g-ai')));
       await _pumpUntilFound(tester, find.text('Benchmark embeddings'));
 
-      expect(find.text('Ship Production RAG'), findsOneWidget);
-      expect(find.text('LifeOS Agent Core'), findsOneWidget);
-      expect(find.text('Transformers & Evals'), findsOneWidget);
-      expect(find.text('Benchmark embeddings'), findsOneWidget);
+      final goalCard = find.byKey(const Key('plan_goal_card_g-ai'));
+      expect(find.descendant(of: goalCard, matching: find.text('Ship Production RAG')), findsOneWidget);
+      expect(find.descendant(of: goalCard, matching: find.text('LifeOS Agent Core')), findsOneWidget);
+      expect(find.descendant(of: goalCard, matching: find.text('Transformers & Evals')), findsOneWidget);
+      expect(find.descendant(of: goalCard, matching: find.text('Benchmark embeddings')), findsOneWidget);
 
       // Complete linked task inside Plan -> count updates 0/2 -> 1/2
       await tester.ensureVisible(find.byKey(const Key('plan_task_toggle_t-ai-1')));
@@ -139,6 +140,8 @@ void main() {
       );
 
       // Filter by Skill Tag 'AI/ML'
+      await tester.drag(find.byType(ListView).first, const Offset(0, 400));
+      await tester.pump();
       await tester.ensureVisible(find.byKey(const Key('plan_skill_AI/ML')));
       await tester.tap(find.byKey(const Key('plan_skill_AI/ML')));
       await tester.pump(const Duration(milliseconds: 100));

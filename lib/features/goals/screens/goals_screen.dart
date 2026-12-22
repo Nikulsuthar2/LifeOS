@@ -3,9 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/models/goal_project.dart';
+import '../../../core/models/roadmap.dart';
+import '../../../core/models/task.dart';
+import '../../../core/providers/lifeos_sync.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/cosmic_widgets.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/design_system.dart';
+import '../../learning/providers/roadmap_provider.dart';
+import '../../settings/screens/settings_screen.dart';
+import '../../tasks/providers/task_provider.dart';
 import '../providers/goal_provider.dart';
 
 class GoalsScreen extends ConsumerStatefulWidget {
@@ -15,8 +22,31 @@ class GoalsScreen extends ConsumerStatefulWidget {
   ConsumerState<GoalsScreen> createState() => _GoalsScreenState();
 }
 
-class _GoalsScreenState extends ConsumerState<GoalsScreen> {
-  String _selectedCategory = 'All';
+class _GoalsScreenState extends ConsumerState<GoalsScreen>
+    with SingleTickerProviderStateMixin {
+  static const List<String> _categories = [
+    'All',
+    'Career',
+    'Health',
+    'Finance',
+    'Learning',
+    'Personal',
+    'Creativity',
+  ];
+
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: _categories.length, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   void _showAddGoalDialog({Goal? existingGoal}) {
     final titleController = TextEditingController(text: existingGoal?.title ?? '');
@@ -55,9 +85,9 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                 DropdownButtonFormField<String>(
                   initialValue: category,
                   decoration: const InputDecoration(labelText: 'Category'),
-                  items: ['Career', 'Health', 'Finance', 'Learning', 'Personal', 'Creativity'].map((c) {
-                    return DropdownMenuItem(value: c, child: Text(c));
-                  }).toList(),
+                  items: ['Career', 'Health', 'Finance', 'Learning', 'Personal', 'Creativity']
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
                   onChanged: (val) {
                     if (val != null) setDialogState(() => category = val);
                   },
@@ -116,7 +146,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                   await repo.insertGoal(newGoal);
                 }
 
-                ref.invalidate(goalsListProvider);
+                LifeOsSync.invalidatePlan(ref);
                 if (dialogCtx.mounted) Navigator.pop(dialogCtx);
               },
               child: Text(existingGoal != null ? 'Save' : 'Create Goal'),
@@ -124,6 +154,296 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _confirmDeleteGoal(Goal goal) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Goal?'),
+        content: Text(
+          'Delete "${goal.title}" and its milestones? Linked projects, roadmaps, and tasks will remain.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.urgent,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await ref.read(goalRepositoryProvider).deleteGoal(goal.id);
+      LifeOsSync.invalidatePlan(ref);
+    }
+  }
+
+  void _showAddLinkedItemSheet(String goalId, String kind) {
+    final titleController = TextEditingController();
+    final messenger = ScaffoldMessenger.of(context);
+    final label = kind == 'project'
+        ? 'Project'
+        : (kind == 'roadmap' ? 'Roadmap' : 'Task');
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+        final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+        final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+        final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+        final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+        final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+        final primary = Theme.of(sheetCtx).colorScheme.primary;
+        final onPrimary = Theme.of(sheetCtx).colorScheme.onPrimary;
+
+        final existingProjects = (ref.read(projectsListProvider).value ?? [])
+            .where((p) => p.goalId != goalId)
+            .toList();
+        final existingRoadmaps = (ref.read(roadmapsListProvider).value ?? [])
+            .where((r) => r.goalId != goalId)
+            .toList();
+        final existingTasks = (ref.read(tasksListProvider).value ?? [])
+            .where((t) => t.goalId != goalId && !t.isCompleted)
+            .toList();
+
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetCtx).size.height * 0.78,
+          ),
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+            border: Border(top: BorderSide(color: border)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.screenHorizontal,
+            AppSpacing.md,
+            AppSpacing.screenHorizontal,
+            MediaQuery.of(sheetCtx).viewInsets.bottom + AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                  decoration: BoxDecoration(
+                    color: border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text('Link or Create $label', style: AppTypography.title(color: textPrimary)),
+              const SizedBox(height: AppSpacing.md),
+
+              // Create New Input + Button (matched 48px height)
+              SizedBox(
+                height: 48,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: titleController,
+                        decoration: InputDecoration(
+                          hintText: 'Create new $label...',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: onPrimary,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
+                        ),
+                      ),
+                      onPressed: () async {
+                        final title = titleController.text.trim();
+                        if (title.isEmpty) return;
+
+                        if (kind == 'project') {
+                          await ref.read(goalRepositoryProvider).insertProject(
+                                Project(id: const Uuid().v4(), title: title, goalId: goalId),
+                              );
+                          LifeOsSync.invalidatePlan(ref);
+                        } else if (kind == 'roadmap') {
+                          await ref.read(roadmapRepositoryProvider).insertRoadmap(
+                                Roadmap(id: const Uuid().v4(), title: title, goalId: goalId),
+                              );
+                          LifeOsSync.invalidatePlan(ref);
+                        } else {
+                          final now = DateTime.now();
+                          await ref.read(taskRepositoryProvider).insertTask(
+                                TaskItem(
+                                  id: const Uuid().v4(),
+                                  title: title,
+                                  goalId: goalId,
+                                  dueDate: DateTime(now.year, now.month, now.day),
+                                  createdAt: now,
+                                  updatedAt: now,
+                                ),
+                              );
+                          LifeOsSync.invalidateTasks(ref);
+                        }
+                        if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                        messenger.showSnackBar(
+                          SnackBar(content: Text('$label "$title" added to goal.')),
+                        );
+                      },
+                      child: Text('Create', style: TextStyle(color: onPrimary)),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                'OR CHOOSE EXISTING ${label.toUpperCase()}',
+                style: AppTypography.caption(color: textSecondary).copyWith(letterSpacing: 0.7),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+
+              Flexible(
+                child: Builder(
+                  builder: (context) {
+                    if (kind == 'project') {
+                      if (existingProjects.isEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                          child: Text(
+                            'No other projects available to link.',
+                            style: AppTypography.caption(color: textSecondary),
+                          ),
+                        );
+                      }
+                      return ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: existingProjects.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, idx) {
+                          final p = existingProjects[idx];
+                          return ListTile(
+                            tileColor: elevated,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppRadius.inner),
+                              side: BorderSide(color: border),
+                            ),
+                            leading: Icon(Icons.layers_outlined, color: AppCategory.work.color),
+                            title: Text(p.title, style: AppTypography.body(color: textPrimary)),
+                            trailing: const Icon(Icons.add_link_rounded, size: 18),
+                            onTap: () async {
+                              await ref.read(goalRepositoryProvider).updateProject(
+                                    p.copyWith(goalId: goalId),
+                                  );
+                              LifeOsSync.invalidatePlan(ref);
+                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                              messenger.showSnackBar(
+                                SnackBar(content: Text('Linked project "${p.title}" to goal.')),
+                              );
+                            },
+                          );
+                        },
+                      );
+                    } else if (kind == 'roadmap') {
+                      if (existingRoadmaps.isEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                          child: Text(
+                            'No other roadmaps available to link.',
+                            style: AppTypography.caption(color: textSecondary),
+                          ),
+                        );
+                      }
+                      return ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: existingRoadmaps.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, idx) {
+                          final r = existingRoadmaps[idx];
+                          return ListTile(
+                            tileColor: elevated,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppRadius.inner),
+                              side: BorderSide(color: border),
+                            ),
+                            leading: Icon(Icons.route_rounded, color: AppCategory.learning.color),
+                            title: Text(r.title, style: AppTypography.body(color: textPrimary)),
+                            trailing: const Icon(Icons.add_link_rounded, size: 18),
+                            onTap: () async {
+                              await ref.read(roadmapRepositoryProvider).updateRoadmap(
+                                    r.copyWith(goalId: goalId),
+                                  );
+                              LifeOsSync.invalidatePlan(ref);
+                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                              messenger.showSnackBar(
+                                SnackBar(content: Text('Linked roadmap "${r.title}" to goal.')),
+                              );
+                            },
+                          );
+                        },
+                      );
+                    } else {
+                      if (existingTasks.isEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                          child: Text(
+                            'No open tasks available to link.',
+                            style: AppTypography.caption(color: textSecondary),
+                          ),
+                        );
+                      }
+                      return ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: existingTasks.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (_, idx) {
+                          final t = existingTasks[idx];
+                          return ListTile(
+                            tileColor: elevated,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(AppRadius.inner),
+                              side: BorderSide(color: border),
+                            ),
+                            leading: const Icon(Icons.check_circle_outline_rounded),
+                            title: Text(t.title, style: AppTypography.body(color: textPrimary)),
+                            trailing: const Icon(Icons.add_link_rounded, size: 18),
+                            onTap: () async {
+                              await ref.read(taskRepositoryProvider).updateTask(
+                                    t.copyWith(goalId: goalId),
+                                  );
+                              LifeOsSync.invalidateTasks(ref);
+                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                              messenger.showSnackBar(
+                                SnackBar(content: Text('Linked task "${t.title}" to goal.')),
+                              );
+                            },
+                          );
+                        },
+                      );
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -154,7 +474,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                 title: title,
               );
               await ref.read(goalRepositoryProvider).insertMilestone(milestone);
-              ref.invalidate(goalsListProvider);
+              LifeOsSync.invalidatePlan(ref);
               if (dialogCtx.mounted) Navigator.pop(dialogCtx);
             },
             child: const Text('Add'),
@@ -168,284 +488,540 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
     final goalsAsync = ref.watch(goalsListProvider);
+    final allProjects = ref.watch(projectsListProvider).value ?? const <Project>[];
+    final allRoadmaps = ref.watch(roadmapsListProvider).value ?? const <Roadmap>[];
+    final allTasks = ref.watch(tasksListProvider).value ?? const <TaskItem>[];
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: bg,
       appBar: AppBar(
-        title: const Text(
-          'Life Goals & Milestones',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5),
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 4,
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: textSecondary),
+          onPressed: () => Navigator.pop(context),
         ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddGoalDialog(),
-        backgroundColor: primary,
-        foregroundColor: ThemeData.estimateBrightnessForColor(primary) == Brightness.light
-            ? const Color(0xFF141416)
-            : Colors.white,
-        icon: const Icon(Icons.flag_rounded),
-        label: const Text('New Goal', style: TextStyle(fontWeight: FontWeight.w700)),
-      ),
-      body: Column(
-        children: [
-          // Segmented Category Bar (replaces FilterChips)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, 8),
-            child: CosmicSegmentedTabs<String>(
-              isScrollable: true,
-              items: const ['All', 'Career', 'Health', 'Finance', 'Learning', 'Personal', 'Creativity'],
-              selected: _selectedCategory,
-              labelBuilder: (c) => c,
-              onSelected: (c) => setState(() => _selectedCategory = c),
+        title: Text('Goals & Milestones', style: AppTypography.title(color: textPrimary)),
+        actions: [
+          IconButton(
+            tooltip: 'New Goal',
+            icon: Icon(Icons.add_rounded, color: textPrimary),
+            onPressed: () => _showAddGoalDialog(),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            icon: Icon(Icons.settings_outlined, color: textSecondary),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
             ),
           ),
+          const SizedBox(width: 4),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(45),
+          child: Column(
+            children: [
+              TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                dividerColor: Colors.transparent,
+                indicatorColor: primary,
+                indicatorWeight: 2,
+                labelColor: textPrimary,
+                unselectedLabelColor: textSecondary,
+                labelStyle: AppTypography.caption(color: textPrimary).copyWith(fontWeight: FontWeight.w600),
+                unselectedLabelStyle: AppTypography.caption(color: textSecondary),
+                tabs: _categories.map((c) => Tab(height: 44, text: c)).toList(),
+              ),
+              Container(height: 1, color: border),
+            ],
+          ),
+        ),
+      ),
+      body: Builder(
+        builder: (context) {
+          if (goalsAsync.hasError && !goalsAsync.hasValue) {
+            return AppEmptyState(
+              icon: Icons.error_outline_rounded,
+              message: 'Could not load goals.',
+              actionLabel: 'Retry',
+              onAction: () => LifeOsSync.invalidatePlan(ref),
+            );
+          }
+          if (!goalsAsync.hasValue) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-          // Goals list
-          Expanded(
-            child: goalsAsync.when(
-              data: (goals) {
-                final filtered = _selectedCategory == 'All'
-                    ? goals
-                    : goals.where((g) => g.category == _selectedCategory).toList();
+          final goals = goalsAsync.requireValue;
+          final completeBg = AppColors.success.withValues(alpha: isDark ? 0.18 : 0.12);
+          final completeBorder = AppColors.success.withValues(alpha: 0.45);
+          final completeText = isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
 
-                if (filtered.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.flag_outlined,
-                          size: 48,
-                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No goals in this category',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Tap + New Goal to establish your vision.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                          ),
-                        ),
-                      ],
+          return TabBarView(
+            controller: _tabController,
+            children: _categories.map((category) {
+              final filtered = category == 'All'
+                  ? goals
+                  : goals.where((g) => g.category == category).toList();
+
+              if (filtered.isEmpty) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
+                    child: AppCard(
+                      child: AppEmptyState(
+                        icon: Icons.flag_outlined,
+                        message: 'No goals in $category yet.',
+                        actionLabel: 'New Goal',
+                        onAction: () => _showAddGoalDialog(),
+                      ),
                     ),
-                  );
-                }
+                  ),
+                );
+              }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, 96),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    final goal = filtered[index];
-                    final progress = goal.progressPercentage;
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenHorizontal,
+                  AppSpacing.md,
+                  AppSpacing.screenHorizontal,
+                  100,
+                ),
+                itemCount: filtered.length,
+                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.cardGap),
+                itemBuilder: (context, index) {
+                  final goal = filtered[index];
+                  final progress = goal.progressPercentage;
+                  final pct = (progress * 100).round();
+                  final isDone = pct == 100 && goal.milestones.isNotEmpty;
 
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: CosmicCard(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Header: Category, Target Date, Actions
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: primary.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  goal.category.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                    color: primary,
-                                  ),
-                                ),
+                  return AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Header: Category pill, Target date, Edit & Delete
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: elevated,
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                border: Border.all(color: border),
                               ),
-                              const Spacer(),
-                              if (goal.targetDate != null) ...[
-                                Icon(Icons.event_outlined, size: 13, color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                                const SizedBox(width: 4),
-                                Text(
-                                  DateFormat('MMM yyyy').format(goal.targetDate!),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.flag_outlined, size: 12, color: primary),
+                                  const SizedBox(width: 4),
+                                  Text(goal.category, style: AppTypography.caption(color: textSecondary)),
+                                ],
+                              ),
+                            ),
+                            if (goal.targetDate != null) ...[
                               const SizedBox(width: 8),
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined, size: 16),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Edit',
-                                onPressed: () => _showAddGoalDialog(existingGoal: goal),
-                              ),
-                              const SizedBox(width: 10),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline_rounded, size: 16, color: AppColors.softDanger),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
-                                tooltip: 'Delete',
-                                onPressed: () async {
-                                  await ref.read(goalRepositoryProvider).deleteGoal(goal.id);
-                                  ref.invalidate(goalsListProvider);
-                                },
+                              Icon(Icons.event_outlined, size: 13, color: textMuted),
+                              const SizedBox(width: 4),
+                              Text(
+                                DateFormat('MMM yyyy').format(goal.targetDate!),
+                                style: AppTypography.caption(color: textMuted),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 10),
+                            const Spacer(),
+                            IconButton(
+                              icon: Icon(Icons.edit_outlined, size: 17, color: textSecondary),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              tooltip: 'Edit Goal',
+                              onPressed: () => _showAddGoalDialog(existingGoal: goal),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline_rounded, size: 17, color: AppColors.urgent),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                              tooltip: 'Delete Goal',
+                              onPressed: () => _confirmDeleteGoal(goal),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
 
-                          // Title & Description
+                        // Title & Description
+                        Text(goal.title, style: AppTypography.title(color: textPrimary)),
+                        if (goal.description.isNotEmpty) ...[
+                          const SizedBox(height: 4),
                           Text(
-                            goal.title,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+                            goal.description,
+                            style: AppTypography.caption(color: textSecondary),
                           ),
-                          if (goal.description.isNotEmpty) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              goal.description,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                        ],
+                        const SizedBox(height: AppSpacing.md),
+
+                        // Progress Row
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 5,
+                                  backgroundColor: border,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    isDone ? AppColors.success : primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: isDone ? completeBg : elevated,
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                border: Border.all(color: isDone ? completeBorder : border),
+                              ),
+                              child: Text(
+                                '$pct%',
+                                style: AppTypography.tabular(
+                                  AppTypography.caption(color: isDone ? completeText : textPrimary),
+                                ),
                               ),
                             ),
                           ],
-                          const SizedBox(height: 12),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
 
-                          // Progress Bar
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: progress,
-                                    backgroundColor: isDark ? const Color(0xFF26262C) : const Color(0xFFE8E8EC),
-                                    valueColor: AlwaysStoppedAnimation(
-                                      progress == 1.0 ? AppColors.success : primary,
-                                    ),
-                                    minHeight: 6,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                '${(progress * 100).toInt()}%',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: progress == 1.0 ? AppColors.success : primary,
-                                ),
-                              ),
-                            ],
+                        // Milestones Inset Box (full-bleed header divider)
+                        Container(
+                          decoration: BoxDecoration(
+                            color: elevated,
+                            borderRadius: BorderRadius.circular(AppRadius.inner),
+                            border: Border.all(color: border),
                           ),
-                          const SizedBox(height: 12),
-
-                          // Milestones Section
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                'MILESTONES (${goal.milestones.where((m) => m.isCompleted).length}/${goal.milestones.length})',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.5,
-                                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm,
                                 ),
-                              ),
-                              InkWell(
-                                onTap: () => _showAddMilestoneDialog(goal.id),
-                                borderRadius: BorderRadius.circular(4),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                  child: Text(
-                                    '+ Add Milestone',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: primary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-
-                          ...goal.milestones.map((milestone) {
-                            return InkWell(
-                              onTap: () async {
-                                await ref.read(goalRepositoryProvider).toggleMilestone(
-                                      milestone.id,
-                                      !milestone.isCompleted,
-                                    );
-                                ref.invalidate(goalsListProvider);
-                              },
-                              borderRadius: BorderRadius.circular(6),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
                                 child: Row(
                                   children: [
-                                    Icon(
-                                      milestone.isCompleted
-                                          ? Icons.check_circle_rounded
-                                          : Icons.radio_button_unchecked_rounded,
-                                      size: 16,
-                                      color: milestone.isCompleted ? AppColors.success : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
+                                    Icon(Icons.check_circle_outline_rounded, size: 14, color: textSecondary),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'MILESTONES (${goal.milestones.where((m) => m.isCompleted).length}/${goal.milestones.length})',
+                                      style: AppTypography.caption(color: textSecondary).copyWith(
+                                        letterSpacing: 0.6,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        milestone.title,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          decoration: milestone.isCompleted ? TextDecoration.lineThrough : null,
-                                          color: milestone.isCompleted
-                                              ? (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)
-                                              : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+                                    const Spacer(),
+                                    InkWell(
+                                      onTap: () => _showAddMilestoneDialog(goal.id),
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        child: Text(
+                                          '+ Add',
+                                          style: AppTypography.caption(color: primary).copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                    IconButton(
-                                      icon: const Icon(Icons.close_rounded, size: 14),
-                                      padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints(),
-                                      onPressed: () async {
-                                        await ref.read(goalRepositoryProvider).deleteMilestone(milestone.id);
-                                        ref.invalidate(goalsListProvider);
-                                      },
+                                  ],
+                                ),
+                              ),
+                              if (goal.milestones.isNotEmpty) ...[
+                                Divider(height: 1, thickness: 1, color: border),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.xs,
+                                  ),
+                                  child: Column(
+                                    children: goal.milestones.map((milestone) {
+                                      return InkWell(
+                                        onTap: () async {
+                                          await ref.read(goalRepositoryProvider).toggleMilestone(
+                                                milestone.id,
+                                                !milestone.isCompleted,
+                                              );
+                                          LifeOsSync.invalidatePlan(ref);
+                                        },
+                                        borderRadius: BorderRadius.circular(6),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 3),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                milestone.isCompleted
+                                                    ? Icons.check_circle_rounded
+                                                    : Icons.radio_button_unchecked_rounded,
+                                                size: 18,
+                                                color: milestone.isCompleted ? AppColors.success : textMuted,
+                                              ),
+                                              const SizedBox(width: AppSpacing.md),
+                                              Expanded(
+                                                child: Text(
+                                                  milestone.title,
+                                                  style: AppTypography.body(
+                                                    color: milestone.isCompleted ? textMuted : textPrimary,
+                                                  ).copyWith(
+                                                    decoration: milestone.isCompleted
+                                                        ? TextDecoration.lineThrough
+                                                        : null,
+                                                  ),
+                                                ),
+                                              ),
+                                              IconButton(
+                                                icon: Icon(Icons.close_rounded, size: 15, color: textMuted),
+                                                padding: EdgeInsets.zero,
+                                                constraints: const BoxConstraints(),
+                                                onPressed: () async {
+                                                  await ref
+                                                      .read(goalRepositoryProvider)
+                                                      .deleteMilestone(milestone.id);
+                                                  LifeOsSync.invalidatePlan(ref);
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+
+                        // Linked Projects, Roadmaps & Tasks (structured inset box with unlink)
+                        Builder(
+                          builder: (context) {
+                            final linkedProjects = allProjects.where((p) => p.goalId == goal.id).toList();
+                            final linkedRoadmaps = allRoadmaps.where((r) => r.goalId == goal.id).toList();
+                            final linkedTasks = allTasks.where((t) => t.goalId == goal.id).toList();
+                            final totalLinked =
+                                linkedProjects.length + linkedRoadmaps.length + linkedTasks.length;
+                            if (totalLinked == 0) {
+                              return const SizedBox.shrink();
+                            }
+
+                            final rows = <Widget>[
+                              ...linkedProjects.map(
+                                (p) => _LinkedGoalRow(
+                                  icon: Icons.layers_outlined,
+                                  iconColor: AppCategory.work.color,
+                                  title: p.title,
+                                  subtitle: 'Project · ${(p.progressPercentage * 100).round()}%',
+                                  textPrimary: textPrimary,
+                                  textMuted: textMuted,
+                                  onUnlink: () async {
+                                    await ref
+                                        .read(goalRepositoryProvider)
+                                        .updateProject(p.copyWith(clearGoalId: true));
+                                    LifeOsSync.invalidatePlan(ref);
+                                  },
+                                ),
+                              ),
+                              ...linkedRoadmaps.map(
+                                (r) => _LinkedGoalRow(
+                                  icon: Icons.route_rounded,
+                                  iconColor: AppCategory.learning.color,
+                                  title: r.title,
+                                  subtitle: r.totalTopicsCount > 0
+                                      ? 'Roadmap · ${r.completedTopicsCount}/${r.totalTopicsCount}'
+                                      : 'Roadmap',
+                                  textPrimary: textPrimary,
+                                  textMuted: textMuted,
+                                  onUnlink: () async {
+                                    await ref
+                                        .read(roadmapRepositoryProvider)
+                                        .updateRoadmap(r.copyWith(clearGoalId: true));
+                                    LifeOsSync.invalidatePlan(ref);
+                                  },
+                                ),
+                              ),
+                              ...linkedTasks.map(
+                                (t) => _LinkedGoalRow(
+                                  icon: t.isCompleted
+                                      ? Icons.check_circle_rounded
+                                      : Icons.check_circle_outline_rounded,
+                                  iconColor: t.isCompleted ? AppColors.success : textSecondary,
+                                  title: t.title,
+                                  subtitle: t.isCompleted ? 'Task · Done' : 'Task',
+                                  textPrimary: t.isCompleted ? textMuted : textPrimary,
+                                  textMuted: textMuted,
+                                  strikethrough: t.isCompleted,
+                                  onUnlink: () async {
+                                    await ref
+                                        .read(taskRepositoryProvider)
+                                        .updateTask(t.copyWith(clearGoalId: true));
+                                    LifeOsSync.invalidateTasks(ref);
+                                  },
+                                ),
+                              ),
+                            ];
+
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: elevated,
+                                  borderRadius: BorderRadius.circular(AppRadius.inner),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.md,
+                                        vertical: AppSpacing.sm,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.link_rounded, size: 14, color: textSecondary),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'LINKED ($totalLinked)',
+                                            style: AppTypography.caption(color: textSecondary).copyWith(
+                                              letterSpacing: 0.6,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Divider(height: 1, thickness: 1, color: border),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: AppSpacing.md,
+                                        vertical: AppSpacing.xs,
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          for (int i = 0; i < rows.length; i++) ...[
+                                            rows[i],
+                                            if (i < rows.length - 1)
+                                              Divider(height: 1, thickness: 1, color: border),
+                                          ],
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
                             );
-                          }),
-                        ],
-                      ),
+                          },
+                        ),
+
+                        // Quick Link / Create Actions (Project, Roadmap, Task)
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            OutlinedButton.icon(
+                              onPressed: () => _showAddLinkedItemSheet(goal.id, 'project'),
+                              icon: const Icon(Icons.layers_outlined, size: 14),
+                              label: const Text('Project', style: TextStyle(fontSize: 12)),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => _showAddLinkedItemSheet(goal.id, 'roadmap'),
+                              icon: const Icon(Icons.route_rounded, size: 14),
+                              label: const Text('Roadmap', style: TextStyle(fontSize: 12)),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () => _showAddLinkedItemSheet(goal.id, 'task'),
+                              icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
+                              label: const Text('Task', style: TextStyle(fontSize: 12)),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   );
                 },
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (e, _) => Center(child: Text('Error: $e')),
+              );
+            }).toList(),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LinkedGoalRow extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String subtitle;
+  final Color textPrimary;
+  final Color textMuted;
+  final bool strikethrough;
+  final VoidCallback onUnlink;
+
+  const _LinkedGoalRow({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.subtitle,
+    required this.textPrimary,
+    required this.textMuted,
+    this.strikethrough = false,
+    required this.onUnlink,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: iconColor),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.body(color: textPrimary).copyWith(
+                    decoration: strikethrough ? TextDecoration.lineThrough : null,
+                  ),
+                ),
+                Text(subtitle, style: AppTypography.caption(color: textMuted)),
+              ],
             ),
+          ),
+          IconButton(
+            tooltip: 'Remove from goal',
+            icon: Icon(Icons.close_rounded, size: 15, color: textMuted),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+            onPressed: onUnlink,
           ),
         ],
       ),

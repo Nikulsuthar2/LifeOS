@@ -227,6 +227,7 @@ class TaskItem {
     DateTime? createdAt,
     DateTime? updatedAt,
     List<Subtask>? subtasks,
+    bool clearGoalId = false,
   }) {
     return TaskItem(
       id: id ?? this.id,
@@ -239,7 +240,7 @@ class TaskItem {
       estimateMinutes: estimateMinutes ?? this.estimateMinutes,
       actualMinutes: actualMinutes ?? this.actualMinutes,
       projectId: projectId ?? this.projectId,
-      goalId: goalId ?? this.goalId,
+      goalId: clearGoalId ? null : (goalId ?? this.goalId),
       roadmapTopicId: roadmapTopicId ?? this.roadmapTopicId,
       isTopPriority: isTopPriority ?? this.isTopPriority,
       isAllDay: isAllDay ?? this.isAllDay,

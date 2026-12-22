@@ -11,7 +11,9 @@ import '../providers/task_provider.dart';
 /// - Mon - Sun columns stay pixel-aligned with smooth squircle day cells.
 /// - Inherits page background (transparent, zero separate card boxes).
 class WeekCalendarBar extends ConsumerStatefulWidget {
-  const WeekCalendarBar({super.key});
+  final EdgeInsetsGeometry? padding;
+
+  const WeekCalendarBar({super.key, this.padding});
 
   @override
   ConsumerState<WeekCalendarBar> createState() => _WeekCalendarBarState();
@@ -143,7 +145,7 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
 
     return Container(
       color: Colors.transparent, // Seamlessly inherits page background
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
+      padding: widget.padding ?? const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

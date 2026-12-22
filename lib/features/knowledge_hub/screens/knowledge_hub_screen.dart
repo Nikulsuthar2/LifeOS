@@ -5,14 +5,15 @@ import '../../../core/models/knowledge_hub.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/design_system.dart';
 import '../../../shared/widgets/app_modules_drawer.dart';
+import '../../../shared/widgets/main_tab_app_bar.dart';
 import '../providers/knowledge_hub_provider.dart';
 import '../widgets/active_zone_view.dart';
 import '../widgets/archive_zone_view.dart';
 import '../widgets/finish_season_sheet.dart';
 import '../widgets/inbox_zone_view.dart';
 import '../widgets/notes_journal_view.dart';
-import '../widgets/quick_capture_hub_sheet.dart';
 import '../widgets/season_editor_sheet.dart';
 import '../widgets/vault_zone_view.dart';
 import '../widgets/waiting_room_view.dart';
@@ -77,24 +78,15 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
     return Scaffold(
       backgroundColor: bg,
       drawer: const AppModulesDrawer(),
-      appBar: AppBar(
-        backgroundColor: bg,
-        elevation: 0,
-        leading: Builder(
-          builder: (ctx) => IconButton(
-            tooltip: 'Modules',
-            icon: Icon(Icons.menu_rounded, color: textSecondary),
-            onPressed: () => Scaffold.of(ctx).openDrawer(),
-          ),
-        ),
-        title: Text('Hub', style: AppTypography.display(color: textPrimary)),
+      appBar: MainTabAppBar(
+        title: 'Hub',
         actions: [
           IconButton(
             key: const Key('hub_archive_filter_btn'),
             tooltip: _showArchive ? 'Back to Zones' : 'View Archive',
             icon: Icon(
               _showArchive ? Icons.inventory_2_rounded : Icons.inventory_2_outlined,
-              color: _showArchive ? primary : null,
+              color: _showArchive ? primary : textSecondary,
             ),
             onPressed: () => setState(() => _showArchive = !_showArchive),
           ),
@@ -104,18 +96,10 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
               tooltip: 'Toggle Season',
               icon: Icon(
                 Icons.calendar_view_week_outlined,
-                color: _showSeasonPrompt ? primary : null,
+                color: _showSeasonPrompt ? primary : textSecondary,
               ),
               onPressed: () => setState(() => _showSeasonPrompt = !_showSeasonPrompt),
             ),
-          TextButton.icon(
-            onPressed: () => QuickCaptureHubSheet.show(context),
-            icon: Icon(Icons.bolt_rounded, size: 18, color: primary),
-            label: Text(
-              'Capture',
-              style: TextStyle(fontWeight: FontWeight.w700, color: primary),
-            ),
-          ),
           const SizedBox(width: 4),
         ],
       ),
@@ -158,11 +142,11 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
             ),
             const Expanded(child: ArchiveZoneView()),
           ] else ...[
-            // 2. 4-Zone + Notes & Journal Tab Bar
+            // 2. 4-Zone + Notes & Journal Segmented Control
             Container(
               margin: const EdgeInsets.symmetric(horizontal: AppSpacing.screenHorizontal),
               decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                color: isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated,
                 borderRadius: BorderRadius.circular(AppRadius.inner),
                 border: Border.all(
                   color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
@@ -175,13 +159,16 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
                 dividerColor: Colors.transparent,
                 indicatorSize: TabBarIndicatorSize.tab,
                 indicator: BoxDecoration(
-                  color: primary,
-                  borderRadius: BorderRadius.circular(10),
+                  color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
+                  borderRadius: BorderRadius.circular(AppRadius.inner - 2),
+                  border: Border.all(
+                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
+                  ),
                 ),
-                labelColor: onPrimary,
-                unselectedLabelColor: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                unselectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                labelColor: textPrimary,
+                unselectedLabelColor: textSecondary,
+                labelStyle: AppTypography.caption(color: textPrimary).copyWith(fontWeight: FontWeight.w600),
+                unselectedLabelStyle: AppTypography.caption(color: textSecondary),
                 padding: const EdgeInsets.all(4),
                 tabs: [
                   Tab(text: inboxCount > 0 ? '00 Inbox ($inboxCount)' : '00 Inbox'),
@@ -222,43 +209,31 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
     bool isDark,
   ) {
     if (season == null) {
-      return Container(
-        padding: const EdgeInsets.all(AppSpacing.cardPadding),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-        ),
+      return AppCard(
         child: Row(
           children: [
-            Icon(Icons.calendar_view_week_rounded, color: primary),
-            const SizedBox(width: 12),
-            const Expanded(
+            Icon(Icons.calendar_view_week_rounded, color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('No Active Season', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                  Text('Set a 2–4 week focus window to anchor Active work.', style: TextStyle(fontSize: 12)),
+                  Text('No Active Season', style: AppTypography.body(color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary).copyWith(fontWeight: FontWeight.w600)),
+                  Text('Set a 2–4 week focus window to anchor Active work.', style: AppTypography.caption(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
                 ],
               ),
             ),
-            FilledButton(
+            const SizedBox(width: AppSpacing.sm),
+            OutlinedButton(
               onPressed: () => SeasonEditorSheet.show(context),
-              style: FilledButton.styleFrom(backgroundColor: primary, foregroundColor: onPrimary),
-              child: Text('Start Season', style: TextStyle(fontWeight: FontWeight.w700, color: onPrimary)),
+              child: const Text('Start'),
             ),
           ],
         ),
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: primary.withValues(alpha: 0.35)),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -267,12 +242,13 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(6),
+                  color: isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
                 ),
                 child: Text(
                   '${season.daysRemaining}d left',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: primary),
+                  style: AppTypography.tabular(AppTypography.caption(color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
                 ),
               ),
               const SizedBox(width: 8),
@@ -281,7 +257,7 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
                   season.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+                  style: AppTypography.title(color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
                 ),
               ),
               IconButton(
@@ -296,17 +272,14 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-                child: const Text('Finish', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                child: const Text('Finish', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             '${DateFormat('MMM d').format(season.startDate)} – ${DateFormat('MMM d').format(season.endDate)}',
-            style: TextStyle(
-              fontSize: 11.5,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
+            style: AppTypography.caption(color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -339,25 +312,26 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
     required bool isDark,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
+        color: isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 5),
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-              ),
+              style: AppTypography.caption(color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
             ),
           ),
         ],

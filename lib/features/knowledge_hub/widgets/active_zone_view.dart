@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/knowledge_hub.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/design_system.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../providers/knowledge_hub_provider.dart';
 import '../repositories/knowledge_hub_repository.dart';
@@ -12,11 +14,18 @@ import 'quick_capture_hub_sheet.dart';
 
 /// 01_Active Workbench: Organized strictly by Energy Mode (Deep Focus vs Light/Recharge).
 /// Topic subfolders are intentionally omitted; topic categories render as badges only.
-class ActiveZoneView extends ConsumerWidget {
+class ActiveZoneView extends ConsumerStatefulWidget {
   const ActiveZoneView({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ActiveZoneView> createState() => _ActiveZoneViewState();
+}
+
+class _ActiveZoneViewState extends ConsumerState<ActiveZoneView> {
+  String _energyFilter = 'all'; // 'all' | 'deep' | 'light'
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeAsync = ref.watch(activeHubItemsProvider);
 
@@ -47,138 +56,73 @@ class ActiveZoneView extends ConsumerWidget {
         }
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 100),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.screenHorizontal,
+            AppSpacing.sm,
+            AppSpacing.screenHorizontal,
+            100,
+          ),
           children: [
-            _buildEnergyHeader(
-              title: 'DEEP FOCUS',
-              subtitle: 'High-leverage building & deep study',
-              icon: Icons.bolt_rounded,
-              color: const Color(0xFF6366F1),
-              meters: [
-                'Projects $deepProjects/2',
-                'Book $deepBooks/1',
-                'Video/Course $deepVideos/1',
+            AppFilterChipRow(
+              children: [
+                AppFilterChip(
+                  label: 'All (${items.length})',
+                  selected: _energyFilter == 'all',
+                  onTap: () => setState(() => _energyFilter = 'all'),
+                ),
+                AppFilterChip(
+                  label: 'Deep Focus (${deepFocus.length})',
+                  selected: _energyFilter == 'deep',
+                  onTap: () => setState(() => _energyFilter = 'deep'),
+                ),
+                AppFilterChip(
+                  label: 'Light Recharge (${lightRecharge.length})',
+                  selected: _energyFilter == 'light',
+                  onTap: () => setState(() => _energyFilter = 'light'),
+                ),
               ],
-              isDark: isDark,
             ),
-            const SizedBox(height: 10),
-            if (deepFocus.isEmpty)
-              _buildEmptySlotHint('No Deep Focus items active.', isDark)
-            else
-              ...deepFocus.map((item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _buildActiveItemCard(context, ref, item, isDark),
-                  )),
-
             const SizedBox(height: AppSpacing.lg),
 
-            _buildEnergyHeader(
-              title: 'LIGHT / RECHARGE',
-              subtitle: 'Low-energy reading, casual videos & articles',
-              icon: Icons.spa_rounded,
-              color: const Color(0xFF10B981),
-              meters: [
-                'Book $lightBooks/1',
-                'Casual Media ∞',
-              ],
-              isDark: isDark,
-            ),
-            const SizedBox(height: 10),
-            if (lightRecharge.isEmpty)
-              _buildEmptySlotHint('No Light / Recharge items active.', isDark)
-            else
-              ...lightRecharge.map((item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _buildActiveItemCard(context, ref, item, isDark),
-                  )),
+            if (_energyFilter == 'all' || _energyFilter == 'deep') ...[
+              SectionHeader(
+                title: 'Deep Focus',
+                actionLabel: 'Projects $deepProjects/2 • Book $deepBooks/1 • Video $deepVideos/1',
+              ),
+              if (deepFocus.isEmpty)
+                _buildEmptySlotHint('No Deep Focus items active.', isDark)
+              else
+                ...deepFocus.map((item) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.cardGap),
+                      child: _buildActiveItemCard(context, ref, item, isDark),
+                    )),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+
+            if (_energyFilter == 'all' || _energyFilter == 'light') ...[
+              SectionHeader(
+                title: 'Light / Recharge',
+                actionLabel: 'Book $lightBooks/1 • Casual ∞',
+              ),
+              if (lightRecharge.isEmpty)
+                _buildEmptySlotHint('No Light / Recharge items active.', isDark)
+              else
+                ...lightRecharge.map((item) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.cardGap),
+                      child: _buildActiveItemCard(context, ref, item, isDark),
+                    )),
+            ],
           ],
         );
       },
     );
   }
 
-  Widget _buildEnergyHeader({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required List<String> meters,
-    required bool isDark,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.14 : 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: color),
-              const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                  color: color,
-                ),
-              ),
-              const Spacer(),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: meters
-                .map((m) => Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkCardElevated : AppColors.lightSurface,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: color.withValues(alpha: 0.3)),
-                      ),
-                      child: Text(
-                        m,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                        ),
-                      ),
-                    ))
-                .toList(),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildEmptySlotHint(String text, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
-      ),
+    return AppCard(
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: 13,
+        style: AppTypography.caption(
           color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
         ),
       ),

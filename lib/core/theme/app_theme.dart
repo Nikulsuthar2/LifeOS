@@ -66,6 +66,9 @@ class AppTheme {
         iconTheme: const IconThemeData(color: AppColors.darkTextPrimary),
         titleTextStyle: AppTypography.title(),
       ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) => const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
+      ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.darkSurface,
         surfaceTintColor: Colors.transparent,
@@ -213,6 +216,9 @@ class AppTheme {
         systemOverlayStyle: SystemUiOverlayStyle.dark,
         iconTheme: const IconThemeData(color: AppColors.lightTextPrimary),
         titleTextStyle: AppTypography.title(color: AppColors.lightTextPrimary),
+      ),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) => const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.lightSurface,

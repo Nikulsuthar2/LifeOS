@@ -180,6 +180,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _seedRandomData() async {
+    await AppDatabase.instance.seedRandomTestData();
+    _refreshAllProviders();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Seeded random test data across all modules.')),
+      );
+    }
+  }
+
   void _refreshAllProviders() {
     LifeOsSync.invalidateAll(ref);
     ref.invalidate(todayFocusMinutesProvider);
@@ -435,6 +445,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: const Text('Restore from Backup', style: TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: const Text('Restore data from a JSON backup'),
                   onTap: _showRestoreDialog,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  key: const Key('settings_seed_random_btn'),
+                  leading: const Icon(Icons.casino_outlined, color: AppColors.primary),
+                  title: const Text('Seed Random Test Data', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Add randomized tasks, habits, health, hub & XP logs'),
+                  onTap: _seedRandomData,
                 ),
                 const Divider(height: 1),
                 ListTile(

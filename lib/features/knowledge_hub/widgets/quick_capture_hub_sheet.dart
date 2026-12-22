@@ -10,15 +10,31 @@ import '../repositories/knowledge_hub_repository.dart';
 /// 5-Second Capture modal (and editor for existing HubItems).
 class QuickCaptureHubSheet extends ConsumerStatefulWidget {
   final HubItem? existingItem;
+  final HubZone initialZone;
+  final HubMediaType? initialMediaType;
 
-  const QuickCaptureHubSheet({super.key, this.existingItem});
+  const QuickCaptureHubSheet({
+    super.key,
+    this.existingItem,
+    this.initialZone = HubZone.inbox,
+    this.initialMediaType,
+  });
 
-  static Future<void> show(BuildContext context, {HubItem? existingItem}) {
+  static Future<void> show(
+    BuildContext context, {
+    HubItem? existingItem,
+    HubZone initialZone = HubZone.inbox,
+    HubMediaType? initialMediaType,
+  }) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => QuickCaptureHubSheet(existingItem: existingItem),
+      builder: (ctx) => QuickCaptureHubSheet(
+        existingItem: existingItem,
+        initialZone: initialZone,
+        initialMediaType: initialMediaType,
+      ),
     );
   }
 
@@ -35,6 +51,7 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
   final _tagsController = TextEditingController();
 
   late HubMediaType _mediaType;
+  late HubZone _zone;
   String? _iconName;
   String? _topicCategory;
   bool _showAdvanced = false;
@@ -52,11 +69,13 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
       _progressController.text = item.progress;
       _tagsController.text = item.tags.join(', ');
       _mediaType = item.mediaType;
+      _zone = item.zone;
       _iconName = item.iconName;
       _topicCategory = item.topicCategory;
       _showAdvanced = true;
     } else {
-      _mediaType = HubMediaType.article;
+      _mediaType = widget.initialMediaType ?? HubMediaType.article;
+      _zone = widget.initialZone;
     }
   }
 
@@ -101,6 +120,7 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
               iconName: _iconName,
               clearIconName: _iconName == null,
               mediaType: _mediaType,
+              zone: _zone,
               topicCategory: _topicCategory,
               clearTopicCategory: _topicCategory == null,
               takeawayNote: _noteController.text.trim(),
@@ -115,7 +135,7 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
               imageUrl: imageText.isEmpty ? null : imageText,
               iconName: _iconName,
               mediaType: _mediaType,
-              zone: HubZone.inbox,
+              zone: _zone,
               topicCategory: _topicCategory,
               takeawayNote: _noteController.text.trim(),
               progress: _progressController.text.trim(),
@@ -134,16 +154,17 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
-    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
-        ? const Color(0xFF141416)
-        : Colors.white;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     final categoriesAsync = ref.watch(hubTopicCategoriesProvider);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkCard : Colors.white,
+        color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border(
+          top: BorderSide(color: isDark ? AppColors.darkBorder : AppColors.lightBorder),
+        ),
       ),
       padding: EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, bottomInset + AppSpacing.lg),
       child: SingleChildScrollView(
@@ -167,7 +188,9 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
                 Icon(Icons.bolt_rounded, color: primary, size: 22),
                 const SizedBox(width: 8),
                 Text(
-                  widget.existingItem == null ? '5-Second Capture (00 Inbox)' : 'Edit Hub Item',
+                  widget.existingItem == null
+                      ? 'Add to ${_zone == HubZone.vault ? '03 Vault' : '00 Inbox'}'
+                      : 'Edit Hub Item',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -178,6 +201,33 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
                   onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Save to Zone selector (Inbox vs Vault)
+            Row(
+              children: [
+                Text(
+                  'Zone:',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('00 Inbox', style: TextStyle(fontSize: 12)),
+                  selected: _zone == HubZone.inbox,
+                  onSelected: (_) => setState(() => _zone = HubZone.inbox),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('03 Vault (Bucket / Watchlist)', style: TextStyle(fontSize: 12)),
+                  selected: _zone == HubZone.vault,
+                  onSelected: (_) => setState(() => _zone = HubZone.vault),
                 ),
               ],
             ),
@@ -256,6 +306,33 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
                     ],
                     onChanged: (val) => setState(() => _iconName = val),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+
+            // Save to Zone selector (Inbox vs Vault)
+            Row(
+              children: [
+                Text(
+                  'Zone:',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('00 Inbox', style: TextStyle(fontSize: 12)),
+                  selected: _zone == HubZone.inbox,
+                  onSelected: (_) => setState(() => _zone = HubZone.inbox),
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  label: const Text('03 Vault (Bucket / Watchlist)', style: TextStyle(fontSize: 12)),
+                  selected: _zone == HubZone.vault,
+                  onSelected: (_) => setState(() => _zone = HubZone.vault),
                 ),
               ],
             ),

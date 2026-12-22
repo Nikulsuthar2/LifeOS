@@ -66,21 +66,41 @@ class LifeOsSync {
 class TodayUnifiedProgress {
   final int completed;
   final int total;
+  final int tasksCompleted;
+  final int tasksTotal;
+  final int habitsCompleted;
+  final int habitsTotal;
 
-  const TodayUnifiedProgress({required this.completed, required this.total});
+  const TodayUnifiedProgress({
+    required this.completed,
+    required this.total,
+    this.tasksCompleted = 0,
+    this.tasksTotal = 0,
+    this.habitsCompleted = 0,
+    this.habitsTotal = 0,
+  });
 
   double get ratio => total > 0 ? (completed / total).clamp(0.0, 1.0) : 0.0;
 }
 
-/// Single source of truth for Today's unified progress ring (Tasks + Habits).
+/// Single source of truth for Today's unified progress stats (Tasks + Habits).
 final todayUnifiedProgressProvider = Provider<TodayUnifiedProgress>((ref) {
   final taskMetrics = ref.watch(todayTaskMetricsProvider).value ?? const {'completed': 0, 'total': 0};
   final habitMetrics = ref.watch(todayHabitMetricsProvider).value ?? const {'completed': 0, 'total': 0};
 
-  final completed = (taskMetrics['completed'] ?? 0) + (habitMetrics['completed'] ?? 0);
-  final total = (taskMetrics['total'] ?? 0) + (habitMetrics['total'] ?? 0);
+  final tDone = taskMetrics['completed'] ?? 0;
+  final tTotal = taskMetrics['total'] ?? 0;
+  final hDone = habitMetrics['completed'] ?? 0;
+  final hTotal = habitMetrics['total'] ?? 0;
 
-  return TodayUnifiedProgress(completed: completed, total: total);
+  return TodayUnifiedProgress(
+    completed: tDone + hDone,
+    total: tTotal + hTotal,
+    tasksCompleted: tDone,
+    tasksTotal: tTotal,
+    habitsCompleted: hDone,
+    habitsTotal: hTotal,
+  );
 });
 
 /// Live task completion counts for a specific Goal, reactive to task mutations.

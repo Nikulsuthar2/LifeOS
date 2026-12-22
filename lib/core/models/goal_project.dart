@@ -244,13 +244,14 @@ class Project {
     int? color,
     DateTime? createdAt,
     List<ProjectFeature>? features,
+    bool clearGoalId = false,
   }) {
     return Project(
       id: id ?? this.id,
       title: title ?? this.title,
       description: description ?? this.description,
       categoryId: categoryId ?? this.categoryId,
-      goalId: goalId ?? this.goalId,
+      goalId: clearGoalId ? null : (goalId ?? this.goalId),
       status: status ?? this.status,
       targetDate: targetDate ?? this.targetDate,
       color: color ?? this.color,

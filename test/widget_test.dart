@@ -196,7 +196,7 @@ void main() {
     await tester.pump();
 
     // Verify 4 tab destination labels are present
-    expect(find.text('Today'), findsOneWidget);
+    expect(find.text('Today'), findsWidgets);
     expect(find.text('Plan'), findsOneWidget);
     expect(find.text('Hub'), findsOneWidget);
     expect(find.text('Health'), findsOneWidget);

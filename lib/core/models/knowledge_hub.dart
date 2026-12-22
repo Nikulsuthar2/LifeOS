@@ -6,7 +6,9 @@ enum HubMediaType {
   video('video', 'Video', Icons.play_circle_fill_rounded, Color(0xFFEF4444)),
   reel('reel', 'Reel', Icons.movie_filter_rounded, Color(0xFFEC4899)),
   article('article', 'Article', Icons.article_rounded, Color(0xFF0EA5E9)),
-  tool('tool', 'Tool', Icons.build_circle_rounded, Color(0xFF10B981));
+  tool('tool', 'Tool', Icons.build_circle_rounded, Color(0xFF10B981)),
+  bucket('bucket', 'Bucket List', Icons.explore_outlined, Color(0xFFF59E0B)),
+  watchlist('watchlist', 'Watchlist', Icons.movie_outlined, Color(0xFF8B5CF6));
 
   final String value;
   final String label;

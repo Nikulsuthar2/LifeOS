@@ -60,12 +60,16 @@ class PlanHierarchyData {
   final List<PlanGoalNode> goalNodes;
   final List<Project> unlinkedProjects;
   final List<Roadmap> unlinkedRoadmaps;
+  final List<Project> allProjects;
+  final List<Roadmap> allRoadmaps;
   final List<String> skillTags;
 
   const PlanHierarchyData({
     required this.goalNodes,
     required this.unlinkedProjects,
     required this.unlinkedRoadmaps,
+    required this.allProjects,
+    required this.allRoadmaps,
     required this.skillTags,
   });
 }
@@ -144,6 +148,8 @@ final planHierarchyProvider = FutureProvider<PlanHierarchyData>((ref) async {
     goalNodes: goalNodes,
     unlinkedProjects: unlinkedProjects,
     unlinkedRoadmaps: unlinkedRoadmaps,
+    allProjects: projects,
+    allRoadmaps: roadmaps,
     skillTags: sortedTags,
   );
 });

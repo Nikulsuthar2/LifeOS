@@ -185,7 +185,39 @@ class _VaultZoneViewState extends ConsumerState<VaultZoneView> {
           ),
         ),
 
-        const SizedBox(height: 6),
+        // Quick Add to Vault (Bucket List / Watchlist / Reference)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => QuickCaptureHubSheet.show(
+                    context,
+                    initialZone: HubZone.vault,
+                    initialMediaType: HubMediaType.bucket,
+                  ),
+                  icon: const Icon(Icons.explore_outlined, size: 16),
+                  label: const Text('Add Bucket List', style: TextStyle(fontSize: 12.5)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => QuickCaptureHubSheet.show(
+                    context,
+                    initialZone: HubZone.vault,
+                    initialMediaType: HubMediaType.watchlist,
+                  ),
+                  icon: const Icon(Icons.movie_outlined, size: 16),
+                  label: const Text('Add Watchlist', style: TextStyle(fontSize: 12.5)),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 4),
 
         // Vault Results
         Expanded(
@@ -197,9 +229,13 @@ class _VaultZoneViewState extends ConsumerState<VaultZoneView> {
                 return EmptyState(
                   icon: Icons.folder_special_rounded,
                   title: 'No Vault Items Found',
-                  message: 'File long-term references from 00 Inbox or adjust your filters.',
-                  buttonText: 'Quick Capture',
-                  onButtonPressed: () => QuickCaptureHubSheet.show(context),
+                  message: 'Add Bucket List goals, Watchlist items, or long-term references.',
+                  buttonText: 'Add to Vault',
+                  onButtonPressed: () => QuickCaptureHubSheet.show(
+                    context,
+                    initialZone: HubZone.vault,
+                    initialMediaType: HubMediaType.bucket,
+                  ),
                 );
               }
 

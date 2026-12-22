@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'initial_seed.dart';
+import 'random_test_seeder.dart';
 import 'schema.dart';
 
 class AppDatabase {
@@ -456,6 +457,14 @@ class AppDatabase {
         await txn.delete(table);
       }
       await InitialDatabaseSeed.seed(txn as Database);
+    });
+  }
+
+  /// Inserts realistic randomized test records across all LifeOS modules.
+  Future<void> seedRandomTestData({int? randomSeed}) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await RandomTestSeeder.seed(txn, randomSeed: randomSeed);
     });
   }
 }

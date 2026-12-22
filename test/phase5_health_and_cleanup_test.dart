@@ -176,4 +176,18 @@ void main() {
       expect(find.byKey(const Key('gamification_adjust_xp_btn')), findsOneWidget);
     },
   );
+
+  test('AppDatabase.seedRandomTestData populates all major LifeOS tables', () async {
+    await AppDatabase.instance.wipeAllData();
+    await AppDatabase.instance.seedRandomTestData(randomSeed: 42);
+
+    final db = await AppDatabase.instance.database;
+    expect((await db.query('goals')).length, 1);
+    expect((await db.query('tasks')).length, 5);
+    expect((await db.query('habits')).length, 3);
+    expect((await db.query('hub_items')).length, 5);
+    expect((await db.query('health_water_logs')).length, 7);
+    expect((await db.query('focus_sessions')).length, 7);
+    expect((await db.query('gamification_xp_logs')).length, 10);
+  });
 }

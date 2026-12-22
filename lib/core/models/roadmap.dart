@@ -390,6 +390,7 @@ class Roadmap {
     List<String>? skillTags,
     DateTime? createdAt,
     List<RoadmapStage>? stages,
+    bool clearGoalId = false,
   }) {
     return Roadmap(
       id: id ?? this.id,
@@ -399,7 +400,7 @@ class Roadmap {
       color: color ?? this.color,
       icon: icon ?? this.icon,
       status: status ?? this.status,
-      goalId: goalId ?? this.goalId,
+      goalId: clearGoalId ? null : (goalId ?? this.goalId),
       skillTags: skillTags ?? this.skillTags,
       createdAt: createdAt ?? this.createdAt,
       stages: stages ?? this.stages,

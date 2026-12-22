@@ -68,7 +68,7 @@ void main() {
         tester,
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('0/0'),
+          matching: find.text('Tasks 0/0'),
         ),
       );
 
@@ -76,11 +76,11 @@ void main() {
         tester.element(find.byType(MainNavigationShell)),
       );
 
-      // Initial state: 0/0 on Today ring, initial Daily Life Score
+      // Initial state: Tasks 0/0 on Today stats, initial Daily Life Score
       expect(
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('0/0'),
+          matching: find.text('Tasks 0/0'),
         ),
         findsOneWidget,
       );
@@ -112,13 +112,13 @@ void main() {
         tester,
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('0/1'),
+          matching: find.text('Tasks 0/1'),
         ),
       );
       expect(
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('0/1'),
+          matching: find.text('Tasks 0/1'),
         ),
         findsOneWidget,
       );
@@ -156,16 +156,16 @@ void main() {
         tester,
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('1/1'),
+          matching: find.text('Tasks 1/1'),
         ),
       );
 
       // 6. Assert all three counts updated:
-      // (a) Today progress ring shows 1/1
+      // (a) Today progress stats show Tasks 1/1
       expect(
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('1/1'),
+          matching: find.text('Tasks 1/1'),
         ),
         findsOneWidget,
       );

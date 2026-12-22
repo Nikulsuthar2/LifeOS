@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/knowledge_hub.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/design_system.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../providers/knowledge_hub_provider.dart';
 import '../repositories/knowledge_hub_repository.dart';
@@ -17,10 +19,8 @@ class InboxZoneView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
-    final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
-        ? const Color(0xFF141416)
-        : Colors.white;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
     final inboxAsync = ref.watch(inboxHubItemsProvider);
     final activeSeason = ref.watch(activeSeasonProvider).value;
@@ -40,52 +40,35 @@ class InboxZoneView extends ConsumerWidget {
         }
 
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 100),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.screenHorizontal, AppSpacing.sm, AppSpacing.screenHorizontal, 100),
           itemCount: items.length + 1,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.cardGap),
           itemBuilder: (context, index) {
             if (index == 0) {
-              return Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: primary.withValues(alpha: 0.25)),
-                ),
+              return AppCard(
                 child: Row(
                   children: [
-                    Icon(Icons.cleaning_services_rounded, color: primary, size: 22),
-                    const SizedBox(width: 12),
+                    Icon(Icons.cleaning_services_rounded, color: textSecondary, size: 20),
+                    const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Weekly Reset Triage',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                            ),
+                            style: AppTypography.body(color: textPrimary).copyWith(fontWeight: FontWeight.w600),
                           ),
                           Text(
                             '${items.length} item(s) waiting to be sorted',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            ),
+                            style: AppTypography.caption(color: textSecondary),
                           ),
                         ],
                       ),
                     ),
-                    FilledButton(
+                    const SizedBox(width: AppSpacing.sm),
+                    OutlinedButton(
                       onPressed: () => WeeklyResetTriageScreen.open(context),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: primary,
-                        foregroundColor: onPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      ),
-                      child: Text('Triage', style: TextStyle(fontWeight: FontWeight.w700, color: onPrimary)),
+                      child: const Text('Triage'),
                     ),
                   ],
                 ),

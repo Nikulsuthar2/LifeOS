@@ -165,7 +165,7 @@ void main() {
         tester,
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('0/1'),
+          matching: find.text('Habits 0/1'),
         ),
       );
 
@@ -183,14 +183,14 @@ void main() {
         tester,
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('1/1'),
+          matching: find.text('Habits 1/1'),
         ),
       );
 
       expect(
         find.descendant(
           of: find.byKey(const Key('today_progress_ring')),
-          matching: find.text('1/1'),
+          matching: find.text('Habits 1/1'),
         ),
         findsOneWidget,
       );
