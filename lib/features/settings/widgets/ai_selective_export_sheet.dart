@@ -38,6 +38,7 @@ class _AiSelectiveExportSheetState extends State<AiSelectiveExportSheet> {
   bool _includeProjects = false;
   bool _includeRoadmaps = false;
   bool _includeHubNotes = false;
+  bool _includeWheelOfLife = false;
   bool _isExporting = false;
 
   bool _matchesDate(dynamic rawValue, DateTime cutoff, String todayStr) {
@@ -138,6 +139,13 @@ class _AiSelectiveExportSheetState extends State<AiSelectiveExportSheet> {
             : notes.where((r) => _matchesDate(r['updated_at'], cutoff, todayStr)).toList();
       }
 
+      if (_includeWheelOfLife) {
+        final wheel = await db.query('wheel_of_life_snapshots', orderBy: 'date_str DESC');
+        payload['wheel_of_life'] = _scope == AiExportScope.allTime
+            ? wheel
+            : wheel.where((r) => _matchesDate(r['date_str'], cutoff, todayStr)).toList();
+      }
+
       final formatted = const JsonEncoder.withIndent('  ').convert(payload);
       await Clipboard.setData(ClipboardData(text: formatted));
 
@@ -172,7 +180,8 @@ class _AiSelectiveExportSheetState extends State<AiSelectiveExportSheet> {
         _includeGoals ||
         _includeProjects ||
         _includeRoadmaps ||
-        _includeHubNotes;
+        _includeHubNotes ||
+        _includeWheelOfLife;
 
     return SafeArea(
       top: false,
@@ -256,6 +265,7 @@ class _AiSelectiveExportSheetState extends State<AiSelectiveExportSheet> {
                     _checkTile('Projects & Features', _includeProjects, (v) => setState(() => _includeProjects = v)),
                     _checkTile('Learning Roadmaps', _includeRoadmaps, (v) => setState(() => _includeRoadmaps = v)),
                     _checkTile('Notes & Knowledge Hub', _includeHubNotes, (v) => setState(() => _includeHubNotes = v)),
+                    _checkTile('Wheel of Life', _includeWheelOfLife, (v) => setState(() => _includeWheelOfLife = v)),
                   ],
                 ),
               ),

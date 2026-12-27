@@ -14,6 +14,10 @@ import '../../learning/screens/roadmap_detail_screen.dart';
 import '../../learning/screens/roadmaps_screen.dart';
 import '../../projects/screens/projects_screen.dart';
 import '../../tasks/providers/task_provider.dart';
+import '../../wheel_of_life/models/wheel_of_life.dart';
+import '../../wheel_of_life/providers/wheel_of_life_provider.dart';
+import '../../wheel_of_life/screens/wheel_of_life_screen.dart';
+import '../../wheel_of_life/widgets/wheel_of_life_chart.dart';
 import '../providers/plan_provider.dart';
 
 /// shadcn / iOS-style Plan Screen:
@@ -145,6 +149,92 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                       ),
                     ],
                   ),
+                ),
+
+                const SizedBox(height: AppSpacing.md),
+
+                // 2. Current Wheel of Life Card (no history clutter on Plan)
+                Builder(
+                  builder: (context) {
+                    final latestWheel = ref.watch(latestWheelSnapshotProvider).value;
+                    final displayWheel = latestWheel ??
+                        WheelSnapshot.initial(
+                          dateStr: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+                        );
+
+                    return AppCard(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const WheelOfLifeScreen()),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      child: Row(
+                        children: [
+                          WheelOfLifeChart(
+                            snapshot: displayWheel,
+                            size: 96,
+                            compact: true,
+                          ),
+                          const SizedBox(width: AppSpacing.lg),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Wheel of Life',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.title(color: textPrimary),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: elevated,
+                                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                                        border: Border.all(color: border),
+                                      ),
+                                      child: Text(
+                                        '${displayWheel.averageScore.toStringAsFixed(1)}/10',
+                                        style: AppTypography.tabular(
+                                          AppTypography.caption(color: textPrimary)
+                                              .copyWith(fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  latestWheel == null
+                                      ? 'Rate Work, Health & Relationships'
+                                      : 'Lowest: ${displayWheel.lowestArea.label} (${displayWheel.scoreFor(displayWheel.lowestArea)}/10)',
+                                  style: AppTypography.caption(color: textSecondary),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Work ${displayWheel.averageForPillar(WheelPillar.work).toStringAsFixed(1)} · '
+                                  'Health ${displayWheel.averageForPillar(WheelPillar.health).toStringAsFixed(1)} · '
+                                  'Rel ${displayWheel.averageForPillar(WheelPillar.relationship).toStringAsFixed(1)}',
+                                  style: AppTypography.caption(color: textMuted)
+                                      .copyWith(fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.chevron_right_rounded, size: 18, color: textMuted),
+                        ],
+                      ),
+                    );
+                  },
                 ),
 
                 const SizedBox(height: AppSpacing.lg),

@@ -30,9 +30,9 @@ class AppDatabase {
     return _db!;
   }
 
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 3;
 
-  /// All 34 schema tables in parent-before-child order for safe FK-ordered restore.
+  /// All schema tables in parent-before-child order for safe FK-ordered restore.
   static const List<String> allTables = [
     'tasks',
     'task_templates',
@@ -68,6 +68,7 @@ class AppDatabase {
     'hub_seasons',
     'hub_topic_categories',
     'hub_items',
+    'wheel_of_life_snapshots',
   ];
 
   Future<void> initForTest() async {
@@ -248,6 +249,29 @@ class AppDatabase {
       await _seedDefaultTemplatesIfEmpty(db);
       await _seedDefaultGamificationIfEmpty(db);
       await _seedDefaultKnowledgeHubIfEmpty(db);
+    }
+
+    if (oldVersion < 3) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS wheel_of_life_snapshots (
+          id TEXT PRIMARY KEY,
+          date_str TEXT NOT NULL,
+          mission INTEGER NOT NULL DEFAULT 5,
+          money INTEGER NOT NULL DEFAULT 5,
+          growth INTEGER NOT NULL DEFAULT 5,
+          body INTEGER NOT NULL DEFAULT 5,
+          mind INTEGER NOT NULL DEFAULT 5,
+          heart INTEGER NOT NULL DEFAULT 5,
+          friends INTEGER NOT NULL DEFAULT 5,
+          family INTEGER NOT NULL DEFAULT 5,
+          romantic INTEGER NOT NULL DEFAULT 5,
+          note TEXT DEFAULT '',
+          created_at TEXT NOT NULL
+        );
+      ''');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_wheel_snapshots_date ON wheel_of_life_snapshots(date_str);',
+      );
     }
   }
 
@@ -452,6 +476,7 @@ class AppDatabase {
         'hub_seasons',
         'hub_topic_categories',
         'hub_items',
+    'wheel_of_life_snapshots',
       ];
       for (final table in tables) {
         await txn.delete(table);

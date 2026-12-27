@@ -13,6 +13,7 @@ import '../../features/tasks/screens/eisenhower_matrix_screen.dart';
 import '../../features/tasks/screens/tasks_screen.dart';
 import '../../features/track/focus/screens/focus_screen.dart';
 import '../../features/track/habits/screens/habits_screen.dart';
+import '../../features/wheel_of_life/screens/wheel_of_life_screen.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/theme/app_typography.dart';
@@ -66,6 +67,11 @@ class AppModulesDrawer extends ConsumerWidget {
               icon: Icons.military_tech_outlined,
               title: 'Life Score & XP',
               onTap: () => _open(context, const GamificationScreen()),
+            ),
+            _DrawerItem(
+              icon: Icons.pie_chart_outline_rounded,
+              title: 'Wheel of Life',
+              onTap: () => _open(context, const WheelOfLifeScreen()),
             ),
 
             const SizedBox(height: AppSpacing.md),

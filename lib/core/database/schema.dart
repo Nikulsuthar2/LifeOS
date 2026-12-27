@@ -436,6 +436,23 @@ class DatabaseSchema {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    ''',
+    '''
+    CREATE TABLE IF NOT EXISTS wheel_of_life_snapshots (
+      id TEXT PRIMARY KEY,
+      date_str TEXT NOT NULL,
+      mission INTEGER NOT NULL DEFAULT 5,
+      money INTEGER NOT NULL DEFAULT 5,
+      growth INTEGER NOT NULL DEFAULT 5,
+      body INTEGER NOT NULL DEFAULT 5,
+      mind INTEGER NOT NULL DEFAULT 5,
+      heart INTEGER NOT NULL DEFAULT 5,
+      friends INTEGER NOT NULL DEFAULT 5,
+      family INTEGER NOT NULL DEFAULT 5,
+      romantic INTEGER NOT NULL DEFAULT 5,
+      note TEXT DEFAULT '',
+      created_at TEXT NOT NULL
+    );
     '''
   ];
 
@@ -469,6 +486,7 @@ class DatabaseSchema {
     'CREATE INDEX IF NOT EXISTS idx_notes_entry_type ON notes(entry_type);',
     'CREATE INDEX IF NOT EXISTS idx_hub_items_goal ON hub_items(goal_id);',
     'CREATE INDEX IF NOT EXISTS idx_hub_items_project ON hub_items(project_id);',
+    'CREATE INDEX IF NOT EXISTS idx_wheel_snapshots_date ON wheel_of_life_snapshots(date_str);',
   ];
 }
 

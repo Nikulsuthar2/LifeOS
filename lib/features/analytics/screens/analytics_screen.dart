@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../core/providers/lifeos_sync.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -10,9 +11,14 @@ import '../../gamification/providers/gamification_provider.dart';
 import '../../gamification/widgets/unified_life_score_heatmap_card.dart';
 import '../../health/providers/health_provider.dart';
 import '../../plan/providers/plan_provider.dart';
+import '../../settings/screens/settings_screen.dart';
 import '../../tasks/providers/task_provider.dart';
 import '../../track/focus/providers/focus_provider.dart';
 import '../../track/habits/providers/habit_provider.dart';
+import '../../wheel_of_life/models/wheel_of_life.dart';
+import '../../wheel_of_life/providers/wheel_of_life_provider.dart';
+import '../../wheel_of_life/screens/wheel_of_life_screen.dart';
+import '../../wheel_of_life/widgets/wheel_of_life_chart.dart';
 
 /// Unified Life Analytics page:
 /// Combines Daily Life Score, 12-week Consistency Heatmap, 7-day Focus BarChart,
@@ -57,15 +63,42 @@ class AnalyticsScreen extends ConsumerWidget {
             sleepLogs.take(7).length;
 
     final pendingTasks = pendingTasksAsync.value ?? [];
-    final q1Count = pendingTasks.where((t) => t.eisenhowerQuadrant == 'q1').length;
-    final q2Count = pendingTasks.where((t) => t.eisenhowerQuadrant == 'q2').length;
+    final q1Count = pendingTasks.where((t) => t.resolvedQuadrant == 'q1').length;
+    final q2Count = pendingTasks.where((t) => t.resolvedQuadrant == 'q2').length;
+    final q3Count = pendingTasks.where((t) => t.resolvedQuadrant == 'q3').length;
+    final q4Count = pendingTasks.where((t) => t.resolvedQuadrant == 'q4').length;
+    final latestWheel = ref.watch(latestWheelSnapshotProvider).value;
 
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
         backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 4,
+        leading: Navigator.canPop(context)
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: textPrimary),
+                onPressed: () => Navigator.pop(context),
+              )
+            : null,
         title: Text('Life Analytics', style: AppTypography.title(color: textPrimary)),
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            icon: Icon(Icons.settings_outlined, size: 21, color: textSecondary),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: border),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -175,11 +208,76 @@ class AnalyticsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.lg),
 
-          // 4. Tasks & Priority Breakdown
+          // 4. Tasks & Priority Breakdown (with Quadrant Donut Chart)
           const SectionHeader(title: 'Tasks & Priorities'),
           AppCard(
             child: Column(
               children: [
+                if (pendingTasks.isNotEmpty) ...[
+                  SizedBox(
+                    height: 132,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 120,
+                          height: 120,
+                          child: PieChart(
+                            PieChartData(
+                              sectionsSpace: 2,
+                              centerSpaceRadius: 30,
+                              sections: [
+                                if (q1Count > 0)
+                                  PieChartSectionData(
+                                    value: q1Count.toDouble(),
+                                    color: AppColors.urgent,
+                                    radius: 22,
+                                    showTitle: false,
+                                  ),
+                                if (q2Count > 0)
+                                  PieChartSectionData(
+                                    value: q2Count.toDouble(),
+                                    color: primary,
+                                    radius: 22,
+                                    showTitle: false,
+                                  ),
+                                if (q3Count > 0)
+                                  PieChartSectionData(
+                                    value: q3Count.toDouble(),
+                                    color: AppColors.warning,
+                                    radius: 22,
+                                    showTitle: false,
+                                  ),
+                                if (q4Count > 0)
+                                  PieChartSectionData(
+                                    value: q4Count.toDouble(),
+                                    color: textSecondary,
+                                    radius: 22,
+                                    showTitle: false,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              _LegendRow(label: 'Q1 Do First', count: q1Count, color: AppColors.urgent),
+                              const SizedBox(height: 6),
+                              _LegendRow(label: 'Q2 Schedule', count: q2Count, color: primary),
+                              const SizedBox(height: 6),
+                              _LegendRow(label: 'Q3 Delegate', count: q3Count, color: AppColors.warning),
+                              const SizedBox(height: 6),
+                              _LegendRow(label: 'Q4 Eliminate', count: q4Count, color: textSecondary),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Divider(height: 20, color: border),
+                ],
                 _MetricRow(
                   label: 'Completed Today',
                   value:
@@ -192,13 +290,147 @@ class AnalyticsScreen extends ConsumerWidget {
                   value: '${pendingTasks.length} pending',
                   color: AppCategory.personal.color,
                 ),
-                Divider(height: 20, color: border),
-                _MetricRow(
-                  label: 'Urgent (Q1) / Important (Q2)',
-                  value: '$q1Count Q1 • $q2Count Q2',
-                  color: AppColors.warning,
-                ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+
+          // 5. Sleep Trend (7 Days LineChart)
+          if (sleepLogs.isNotEmpty) ...[
+            const SectionHeader(title: 'Sleep Trend (Recent Logs)'),
+            AppCard(
+              child: Builder(
+                builder: (context) {
+                  final recentSleep = sleepLogs.take(7).toList().reversed.toList();
+                  final sleepColor = AppCategory.sleep.color;
+                  return SizedBox(
+                    height: 140,
+                    child: LineChart(
+                      LineChartData(
+                        minY: 0,
+                        maxY: 12,
+                        gridData: FlGridData(
+                          show: true,
+                          drawVerticalLine: false,
+                          horizontalInterval: 4,
+                          getDrawingHorizontalLine: (_) => FlLine(
+                            color: border.withValues(alpha: 0.5),
+                            strokeWidth: 0.8,
+                          ),
+                        ),
+                        borderData: FlBorderData(show: false),
+                        titlesData: FlTitlesData(
+                          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                          leftTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              interval: 4,
+                              reservedSize: 28,
+                              getTitlesWidget: (val, _) => Text(
+                                '${val.toInt()}h',
+                                style: AppTypography.tabular(
+                                  AppTypography.caption(color: textSecondary).copyWith(fontSize: 10),
+                                ),
+                              ),
+                            ),
+                          ),
+                          bottomTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              interval: 1,
+                              getTitlesWidget: (val, _) {
+                                final idx = val.toInt();
+                                if (idx < 0 || idx >= recentSleep.length) return const SizedBox.shrink();
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    recentSleep[idx].dateStr.length >= 10
+                                        ? recentSleep[idx].dateStr.substring(5)
+                                        : recentSleep[idx].dateStr,
+                                    style: AppTypography.caption(color: textSecondary)
+                                        .copyWith(fontSize: 10),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        lineBarsData: [
+                          LineChartBarData(
+                            spots: [
+                              for (int i = 0; i < recentSleep.length; i++)
+                                FlSpot(
+                                  i.toDouble(),
+                                  (recentSleep[i].durationMinutes / 60.0).clamp(0.0, 12.0),
+                                ),
+                            ],
+                            isCurved: true,
+                            color: sleepColor,
+                            barWidth: 2.5,
+                            dotData: const FlDotData(show: true),
+                            belowBarData: BarAreaData(
+                              show: true,
+                              color: sleepColor.withValues(alpha: 0.14),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+
+          // 6. Wheel of Life Balance Summary
+          const SectionHeader(title: 'Wheel of Life'),
+          AppCard(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const WheelOfLifeScreen()),
+            ),
+            child: Builder(
+              builder: (context) {
+                final wheel = latestWheel ??
+                    WheelSnapshot.initial(
+                      dateStr: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+                    );
+                return Row(
+                  children: [
+                    WheelOfLifeChart(snapshot: wheel, size: 88, compact: true),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            latestWheel == null
+                                ? 'No Check-ins Yet'
+                                : 'Balance: ${wheel.averageScore.toStringAsFixed(1)} / 10',
+                            style: AppTypography.title(color: textPrimary),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Work ${wheel.averageForPillar(WheelPillar.work).toStringAsFixed(1)} · '
+                            'Health ${wheel.averageForPillar(WheelPillar.health).toStringAsFixed(1)} · '
+                            'Rel ${wheel.averageForPillar(WheelPillar.relationship).toStringAsFixed(1)}',
+                            style: AppTypography.caption(color: textSecondary),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Lowest: ${wheel.lowestArea.label} (${wheel.scoreFor(wheel.lowestArea)}/10)',
+                            style: AppTypography.caption(color: wheel.lowestArea.color)
+                                .copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: textSecondary),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -305,6 +537,45 @@ class AnalyticsScreen extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LegendRow extends StatelessWidget {
+  final String label;
+  final int count;
+  final Color color;
+
+  const _LegendRow({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
+    return Row(
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(label, style: AppTypography.caption(color: textSecondary)),
+        ),
+        Text(
+          '$count',
+          style: AppTypography.tabular(
+            AppTypography.caption(color: textPrimary).copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
     );
   }
 }
