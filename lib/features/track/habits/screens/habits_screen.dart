@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/widgets/cosmic_widgets.dart';
-import '../../../../core/widgets/empty_state.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/design_system.dart';
+import '../../../settings/screens/settings_screen.dart';
 import '../providers/habit_provider.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/habit_week_calendar_bar.dart';
@@ -15,7 +16,11 @@ class HabitsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+
     final habitsAsync = ref.watch(filteredHabitsListProvider);
     final allHabits = ref.watch(habitsListProvider).value ?? [];
     final selectedFilter = ref.watch(selectedHabitTimeOfDayFilterProvider);
@@ -30,183 +35,193 @@ class HabitsScreen extends ConsumerWidget {
       (maxVal, h) => h.streakDays > maxVal ? h.streakDays : maxVal,
     );
 
-    final timeOfDayFilters = [
-      {'id': 'all', 'label': 'All'},
-      {'id': 'morning', 'label': 'Morning'},
-      {'id': 'afternoon', 'label': 'Afternoon'},
-      {'id': 'evening', 'label': 'Evening'},
-      {'id': 'night', 'label': 'Night'},
+    const timeOfDayFilters = [
+      ('all', 'All'),
+      ('morning', 'Morning'),
+      ('afternoon', 'Afternoon'),
+      ('evening', 'Evening'),
+      ('night', 'Night'),
     ];
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: bg,
       appBar: AppBar(
-        titleSpacing: AppSpacing.lg,
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        title: Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: primary.withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.bolt_rounded, size: 17, color: primary),
-            ),
-            const SizedBox(width: 10),
-            const Text(
-              'Habits',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 22,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ],
-        ),
+        titleSpacing: 4,
+        leading: Navigator.canPop(context)
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: textPrimary),
+                onPressed: () => Navigator.pop(context),
+              )
+            : null,
+        title: Text('Habits', style: AppTypography.title(color: textPrimary)),
         actions: [
           IconButton(
             icon: Icon(
               viewMode == HabitViewMode.expanded
-                  ? Icons.view_agenda_rounded
+                  ? Icons.view_agenda_outlined
                   : Icons.format_list_bulleted_rounded,
-              size: 22,
+              size: 21,
+              color: textSecondary,
             ),
             tooltip: viewMode == HabitViewMode.expanded
                 ? 'Switch to Compact View'
                 : 'Switch to Detailed View',
-            onPressed: () {
-              ref.read(habitViewModeProvider.notifier).toggle();
-            },
+            onPressed: () => ref.read(habitViewModeProvider.notifier).toggle(),
           ),
           IconButton(
-            icon: const Icon(Icons.add_rounded, size: 22),
+            icon: Icon(Icons.add_rounded, size: 22, color: textPrimary),
             tooltip: 'Create Habit',
-            onPressed: () {
-              HabitDetailScreen.open(context, isNew: true);
-            },
+            onPressed: () => HabitDetailScreen.open(context, isNew: true),
           ),
-          const SizedBox(width: 8),
+          IconButton(
+            icon: Icon(Icons.settings_outlined, size: 21, color: textSecondary),
+            tooltip: 'Settings',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+          const SizedBox(width: 4),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: border),
+        ),
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Fixed Top Summary Card (Above WeekBar, always shows All completed/total)
+          // 1. Compact Summary Card
           if (totalToday > 0)
             Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, 10),
-              child: CosmicBannerCard(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screenHorizontal,
+                AppSpacing.md,
+                AppSpacing.screenHorizontal,
+                AppSpacing.sm,
+              ),
+              child: AppCard(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
-                    CosmicProgressRing(
-                      progress: pctToday,
-                      size: 50,
-                      strokeWidth: 5.5,
-                      gradientColors: const [AppColors.warning, Color(0xFFFB7185)],
-                      center: const Icon(
-                        Icons.local_fire_department_rounded,
-                        color: AppColors.warning,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: [
-                          Text(
-                            '$completedToday / $totalToday Today',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                            ),
+                          CircularProgressIndicator(
+                            value: pctToday,
+                            strokeWidth: 4,
+                            backgroundColor: border,
+                            valueColor: const AlwaysStoppedAnimation<Color>(AppColors.warning),
                           ),
-                          const SizedBox(height: 2),
                           Text(
-                            'Best active streak: $topStreak day${topStreak == 1 ? '' : 's'}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                            '${(pctToday * 100).round()}%',
+                            style: AppTypography.tabular(
+                              AppTypography.caption(color: textPrimary)
+                                  .copyWith(fontSize: 10.5, fontWeight: FontWeight.w700),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Text(
-                      '${(pctToday * 100).round()}%',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: primary,
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '$completedToday of $totalToday completed today',
+                            style: AppTypography.body(color: textPrimary)
+                                .copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Best active streak: $topStreak day${topStreak == 1 ? '' : 's'}',
+                            style: AppTypography.caption(color: textSecondary),
+                          ),
+                        ],
                       ),
                     ),
+                    Icon(Icons.local_fire_department_rounded, color: AppColors.warning, size: 20),
                   ],
                 ),
               ),
             ),
 
-          // 2. Styled Week Calendar Bar inside CosmicCard
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 10),
-            child: CosmicCard(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              borderRadius: 18,
-              child: const HabitWeekCalendarBar(),
+          // 2. Week Calendar Bar (clean, aligned with screen)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.xs,
+              AppSpacing.screenHorizontal,
+              AppSpacing.sm,
             ),
+            child: HabitWeekCalendarBar(),
           ),
 
-          // 3. Non-Chip Segmented Tab Bar
+          // 3. Time-of-Day Filter Pills
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 10),
-            child: CosmicSegmentedTabs<Map<String, String>>(
-              isScrollable: true,
-              items: timeOfDayFilters,
-              selected: timeOfDayFilters.firstWhere(
-                (f) => f['id'] == selectedFilter,
-                orElse: () => timeOfDayFilters.first,
-              ),
-              labelBuilder: (f) => f['label']!,
-              onSelected: (f) {
-                ref.read(selectedHabitTimeOfDayFilterProvider.notifier).setFilter(f['id']!);
-              },
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              0,
+              AppSpacing.screenHorizontal,
+              AppSpacing.md,
+            ),
+            child: AppFilterChipRow(
+              children: timeOfDayFilters
+                  .map(
+                    (f) => AppFilterChip(
+                      label: f.$2,
+                      selected: selectedFilter == f.$1,
+                      onTap: () => ref
+                          .read(selectedHabitTimeOfDayFilterProvider.notifier)
+                          .setFilter(f.$1),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
 
           // 4. Habits List
           Expanded(
             child: habitsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
               error: (err, _) => Center(child: Text('Error: $err')),
               data: (habits) {
                 if (habits.isEmpty) {
                   return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                    child: EmptyState(
-                      icon: Icons.local_fire_department_rounded,
-                      title: selectedFilter == 'all'
-                          ? 'No habits tracked yet'
-                          : 'No $selectedFilter habits',
-                      message: 'Build daily rituals that stick and track consistency.',
-                      buttonText: 'Create Habit',
-                      onButtonPressed: () {
-                        HabitDetailScreen.open(context, isNew: true);
-                      },
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenHorizontal),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: AppCard(
+                        child: AppEmptyState(
+                          icon: Icons.local_fire_department_outlined,
+                          message: selectedFilter == 'all'
+                              ? 'No habits tracked yet. Build daily rituals that stick.'
+                              : 'No $selectedFilter habits scheduled.',
+                          actionLabel: 'Create Habit',
+                          onAction: () => HabitDetailScreen.open(context, isNew: true),
+                        ),
+                      ),
                     ),
                   );
                 }
 
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 104),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screenHorizontal,
+                    0,
+                    AppSpacing.screenHorizontal,
+                    104,
+                  ),
                   itemCount: habits.length,
-                  itemBuilder: (context, index) {
-                    return HabitCard(habitWithStatus: habits[index]);
-                  },
+                  itemBuilder: (context, index) => HabitCard(habitWithStatus: habits[index]),
                 );
               },
             ),

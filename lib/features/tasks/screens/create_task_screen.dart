@@ -337,35 +337,33 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
     final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
         ? const Color(0xFF141416)
         : Colors.white;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
     final rule = RecurrenceRule.fromString(_recurrence, endDate: _recurrenceEndDate);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: bg,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.transparent,
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
-        leading: TextButton(
+        titleSpacing: 4,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: textPrimary),
           onPressed: () => Navigator.pop(context),
-          child: Text(
-            'Cancel',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-            ),
-          ),
         ),
-        leadingWidth: 72,
         title: Text(
           'New Task',
           style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: textPrimary,
           ),
         ),
-        centerTitle: true,
         actions: [
           TextButton.icon(
             icon: const Icon(Icons.bookmark_border_rounded, size: 18),
@@ -375,77 +373,82 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
           ),
           const SizedBox(width: 4),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: border),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.screenHorizontal,
+            vertical: AppSpacing.lg,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Task Title (Modern flat style without floating border label)
+                // 1. Title & Notes Card (matches TaskDetailScreen)
                 Container(
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161618) : Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE4E4E7),
-                      width: 1,
-                    ),
+                    color: surface,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: border),
                   ),
-                  child: TextFormField(
-                    controller: _titleController,
-                    autofocus: true,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'What needs to be done?',
-                      hintStyle: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.normal,
-                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: _titleController,
+                        autofocus: true,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: textPrimary,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'What needs to be done?',
+                          hintStyle: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.normal,
+                            color: textMuted,
+                          ),
+                          filled: false,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
+                        ),
+                        validator: (val) =>
+                            val == null || val.trim().isEmpty ? 'Please enter a task title' : null,
                       ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      border: InputBorder.none,
-                    ),
-                    validator: (val) => val == null || val.trim().isEmpty ? 'Please enter a task title' : null,
+                      Divider(height: 1, thickness: 1, color: border),
+                      TextFormField(
+                        controller: _descController,
+                        maxLines: 3,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: textPrimary,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Notes or description (optional)',
+                          hintStyle: TextStyle(
+                            fontSize: 13.5,
+                            color: textMuted,
+                          ),
+                          filled: false,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-
-                // 2. Notes / Description
-                Container(
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161618) : Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE4E4E7),
-                      width: 1,
-                    ),
-                  ),
-                  child: TextFormField(
-                    controller: _descController,
-                    maxLines: 3,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: 'Notes or description (optional)',
-                      hintStyle: TextStyle(
-                        fontSize: 13,
-                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      border: InputBorder.none,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
+                const SizedBox(height: AppSpacing.lg),
 
                 // 3. Subtasks Section (Placed directly below description)
                 Text(
@@ -500,12 +503,9 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                     Expanded(
                       child: Container(
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF161618) : Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: isDark ? const Color(0xFF242428) : const Color(0xFFE4E4E7),
-                            width: 1,
-                          ),
+                          color: surface,
+                          borderRadius: BorderRadius.circular(AppRadius.inner),
+                          border: Border.all(color: border),
                         ),
                         child: TextField(
                           controller: _subtaskInputController,
@@ -520,8 +520,11 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                               color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
                             ),
                             isDense: true,
+                            filled: false,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                             border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
                           ),
                           onSubmitted: (_) => _addSubtask(),
                         ),
@@ -552,52 +555,15 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                   child: SegmentedButton<TaskPriority>(
                     showSelectedIcon: false,
                     segments: const [
-                      ButtonSegment(
-                        value: TaskPriority.low,
-                        label: Text('Low', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      ),
-                      ButtonSegment(
-                        value: TaskPriority.medium,
-                        label: Text('Med', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      ),
-                      ButtonSegment(
-                        value: TaskPriority.high,
-                        label: Text('High', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      ),
-                      ButtonSegment(
-                        value: TaskPriority.urgent,
-                        label: Text('Urgent', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                      ),
+                      ButtonSegment(value: TaskPriority.low, label: Text('Low')),
+                      ButtonSegment(value: TaskPriority.medium, label: Text('Med')),
+                      ButtonSegment(value: TaskPriority.high, label: Text('High')),
+                      ButtonSegment(value: TaskPriority.urgent, label: Text('Urgent')),
                     ],
                     selected: {_priority},
                     onSelectionChanged: (val) {
                       if (val.isNotEmpty) setState(() => _priority = val.first);
                     },
-                    style: ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      shape: WidgetStateProperty.all(
-                        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      side: WidgetStateProperty.all(
-                        BorderSide(
-                          color: isDark ? const Color(0xFF28282E) : const Color(0xFFE4E4E7),
-                          width: 1,
-                        ),
-                      ),
-                      backgroundColor: WidgetStateProperty.resolveWith<Color>((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return primary;
-                        }
-                        return isDark ? const Color(0xFF161618) : Colors.white;
-                      }),
-                      foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return onPrimary;
-                        }
-                        return isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
-                      }),
-                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -605,12 +571,9 @@ class _CreateTaskScreenState extends ConsumerState<CreateTaskScreen> {
                 // 5. Inset Grouped Settings Card
                 Container(
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF161618) : Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF242428) : const Color(0xFFE4E4E7),
-                      width: 1,
-                    ),
+                    color: surface,
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: border),
                   ),
                   child: Column(
                     children: [

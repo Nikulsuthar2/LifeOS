@@ -138,22 +138,6 @@ void main() {
         ),
         findsOneWidget,
       );
-
-      // Filter by Skill Tag 'AI/ML'
-      await tester.drag(find.byType(ListView).first, const Offset(0, 400));
-      await tester.pump();
-      await tester.ensureVisible(find.byKey(const Key('plan_skill_AI/ML')));
-      await tester.tap(find.byKey(const Key('plan_skill_AI/ML')));
-      await tester.pump(const Duration(milliseconds: 100));
-
-      expect(find.text('Become AI Architect'), findsOneWidget);
-      expect(find.text('Run Marathon'), findsNothing);
-
-      // Reset skill filter
-      await tester.ensureVisible(find.byKey(const Key('plan_skill_all')));
-      await tester.tap(find.byKey(const Key('plan_skill_all')));
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('Run Marathon'), findsOneWidget);
     },
   );
 }

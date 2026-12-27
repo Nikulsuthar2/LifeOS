@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
-import '../../../../core/widgets/cosmic_widgets.dart';
+import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/design_system.dart';
 import '../providers/focus_provider.dart';
 import '../widgets/pomodoro_timer.dart';
 
@@ -15,53 +16,54 @@ class FocusView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
     final todayMinutesAsync = ref.watch(todayFocusMinutesProvider);
     final weeklyTrendAsync = ref.watch(weeklyFocusTrendProvider);
     final recentSessionsAsync = ref.watch(recentSessionsProvider);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 32),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenHorizontal,
+        AppSpacing.md,
+        AppSpacing.screenHorizontal,
+        32,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Cosmic Pomodoro Timer
+          // 1. Pomodoro Timer
           const PomodoroTimerWidget(),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
 
-          // 2. Weekly Trend Bar Chart inside CosmicCard
+          // 2. Weekly Trend Bar Chart
           weeklyTrendAsync.when(
             data: (trend) {
               final maxMinutes = trend.fold<int>(60, (prev, m) => m.minutes > prev ? m.minutes : prev);
 
-              return CosmicCard(
+              return AppCard(
                 padding: EdgeInsets.zero,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.darkCardElevated : const Color(0xFFF5F5FA),
-                        border: Border(
-                          bottom: BorderSide(
-                            color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightBorder,
-                          ),
-                        ),
-                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
+                          Text(
                             'Weekly Focus Trend',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                            style: AppTypography.title(color: textPrimary).copyWith(fontSize: 15),
                           ),
                           todayMinutesAsync.when(
                             data: (mins) => Text(
                               '$mins mins today',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: primary,
+                              style: AppTypography.tabular(
+                                AppTypography.caption(color: primary)
+                                    .copyWith(fontWeight: FontWeight.w600),
                               ),
                             ),
                             loading: () => const SizedBox.shrink(),
@@ -70,6 +72,7 @@ class FocusView extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    Divider(height: 1, thickness: 1, color: border),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
                       child: SizedBox(
@@ -91,10 +94,8 @@ class FocusView extends ConsumerWidget {
                                     if (index >= 0 && index < trend.length) {
                                       return Text(
                                         trend[index].dayName,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                        ),
+                                        style: AppTypography.caption(color: textMuted)
+                                            .copyWith(fontSize: 10),
                                       );
                                     }
                                     return const Text('');
@@ -111,9 +112,7 @@ class FocusView extends ConsumerWidget {
                                 barRods: [
                                   BarChartRodData(
                                     toY: m.minutes.toDouble(),
-                                    color: m.minutes > 0
-                                        ? primary
-                                        : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                                    color: m.minutes > 0 ? primary : border,
                                     width: 14,
                                     borderRadius: BorderRadius.circular(5),
                                   ),
@@ -131,29 +130,22 @@ class FocusView extends ConsumerWidget {
             loading: () => const SizedBox.shrink(),
             error: (_, _) => const SizedBox.shrink(),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.lg),
 
           // 3. Recent Sessions with Delete option
-          CosmicCard(
+          AppCard(
             padding: EdgeInsets.zero,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkCardElevated : const Color(0xFFF5F5FA),
-                    border: Border(
-                      bottom: BorderSide(
-                        color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightBorder,
-                      ),
-                    ),
-                  ),
-                  child: const Text(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  child: Text(
                     'Recent Sessions',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    style: AppTypography.title(color: textPrimary).copyWith(fontSize: 15),
                   ),
                 ),
+                Divider(height: 1, thickness: 1, color: border),
                 recentSessionsAsync.when(
                   data: (sessions) {
                     if (sessions.isEmpty) {
@@ -161,10 +153,7 @@ class FocusView extends ConsumerWidget {
                         padding: const EdgeInsets.all(18),
                         child: Text(
                           'No recorded sessions yet. Start the timer to log focus time.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                          ),
+                          style: AppTypography.caption(color: textSecondary),
                         ),
                       );
                     }

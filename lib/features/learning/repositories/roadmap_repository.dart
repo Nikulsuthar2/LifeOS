@@ -275,6 +275,34 @@ class RoadmapRepository {
     await db.delete('topics', where: 'id = ?', whereArgs: [topicId]);
   }
 
+  Future<void> reorderStages(List<String> orderedStageIds) async {
+    final db = await _db;
+    final batch = db.batch();
+    for (int i = 0; i < orderedStageIds.length; i++) {
+      batch.update(
+        'roadmap_stages',
+        {'position': i},
+        where: 'id = ?',
+        whereArgs: [orderedStageIds[i]],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<void> reorderTopics(List<String> orderedTopicIds) async {
+    final db = await _db;
+    final batch = db.batch();
+    for (int i = 0; i < orderedTopicIds.length; i++) {
+      batch.update(
+        'topics',
+        {'position': i},
+        where: 'id = ?',
+        whereArgs: [orderedTopicIds[i]],
+      );
+    }
+    await batch.commit(noResult: true);
+  }
+
   Future<void> insertLesson(Lesson lesson) async {
     final db = await _db;
     final lId = lesson.id.isEmpty ? _uuid.v4() : lesson.id;

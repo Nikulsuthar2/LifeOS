@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/models/habit.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_tokens.dart';
+import '../../../../core/theme/app_typography.dart';
 import '../providers/habit_provider.dart';
 
 class HabitDetailScreen extends ConsumerStatefulWidget {
@@ -343,29 +344,57 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final catItem = HabitCategoryPresets.getCategory(_selectedCategory);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: bg,
       appBar: AppBar(
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 4,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: textPrimary),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Text(
           widget.isNew ? 'Create Habit' : _currentHabit.title,
-          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+          style: AppTypography.title(color: textPrimary),
         ),
         bottom: widget.isNew
-            ? null
-            : TabBar(
-                controller: _tabController,
-                indicatorColor: Color(_selectedColor),
-                indicatorWeight: 3,
-                labelColor: isDark ? Colors.white : Colors.black87,
-                unselectedLabelColor: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                labelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                tabs: const [
-                  Tab(icon: Icon(Icons.calendar_month_rounded, size: 20), text: 'Calendar'),
-                  Tab(icon: Icon(Icons.bar_chart_rounded, size: 20), text: 'Statistics'),
-                  Tab(icon: Icon(Icons.edit_rounded, size: 20), text: 'Edit'),
-                ],
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(height: 1, color: border),
+              )
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(45),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TabBar(
+                      controller: _tabController,
+                      dividerColor: Colors.transparent,
+                      indicatorColor: Color(_selectedColor),
+                      indicatorWeight: 2,
+                      labelColor: textPrimary,
+                      unselectedLabelColor: textSecondary,
+                      labelStyle: AppTypography.caption(color: textPrimary)
+                          .copyWith(fontWeight: FontWeight.w600),
+                      unselectedLabelStyle: AppTypography.caption(color: textSecondary),
+                      tabs: const [
+                        Tab(height: 44, text: 'Calendar'),
+                        Tab(height: 44, text: 'Statistics'),
+                        Tab(height: 44, text: 'Edit'),
+                      ],
+                    ),
+                    Container(height: 1, color: border),
+                  ],
+                ),
               ),
       ),
       body: widget.isNew
@@ -1097,440 +1126,574 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
   }
 
   // -------------------------------------------------------------
-  // TAB 3: EDIT HABIT (Complete Settings Form)
+  Future<void> _showCategoryPickerSheet(HabitCategoryItem currentCategoryItem) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+        final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+        final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+        final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+        final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+        final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+        final primary = Theme.of(sheetCtx).colorScheme.primary;
+
+        return SafeArea(
+          top: false,
+          child: Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(sheetCtx).size.height * 0.7,
+            ),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+              border: Border(top: BorderSide(color: border)),
+            ),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.md,
+              AppSpacing.screenHorizontal,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: border,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Text('Select Category', style: AppTypography.title(color: textPrimary)),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        _showCustomCategoryDialog();
+                      },
+                      icon: Icon(Icons.add_rounded, size: 16, color: primary),
+                      label: Text(
+                        'Custom',
+                        style: AppTypography.caption(color: primary)
+                            .copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: HabitCategoryPresets.all.length,
+                    separatorBuilder: (_, _) => Divider(height: 1, color: border),
+                    itemBuilder: (_, idx) {
+                      final cat = HabitCategoryPresets.all[idx];
+                      final isSelected =
+                          _selectedCategory.toLowerCase() == cat.name.toLowerCase();
+                      final catColor = Color(cat.color);
+
+                      return InkWell(
+                        onTap: () {
+                          _onCategorySelected(cat);
+                          Navigator.pop(sheetCtx);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: catColor.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                                ),
+                                child: Icon(cat.icon, size: 16, color: catColor),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: Text(
+                                  cat.name,
+                                  style: AppTypography.body(color: textPrimary).copyWith(
+                                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                Icon(Icons.check_rounded, size: 18, color: primary)
+                              else
+                                Icon(Icons.chevron_right_rounded, size: 18, color: textSecondary),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                if (currentCategoryItem.isCustom) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: elevated,
+                      borderRadius: BorderRadius.circular(AppRadius.inner),
+                      border: Border.all(color: border),
+                    ),
+                    child: Text(
+                      'Current custom category: $_selectedCategory',
+                      style: AppTypography.caption(color: textSecondary),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  String _timeOfDayLabel(String id) {
+    switch (id) {
+      case 'morning':
+        return 'Morning';
+      case 'afternoon':
+        return 'Afternoon';
+      case 'evening':
+        return 'Evening';
+      case 'night':
+        return 'Night';
+      default:
+        return 'Anytime';
+    }
+  }
+
+  // -------------------------------------------------------------
+  // TAB 3: EDIT HABIT (Unified shadcn / iOS Settings Form)
   // -------------------------------------------------------------
   Widget _buildEditTab(bool isDark, HabitCategoryItem currentCategoryItem) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+    final catColor = Color(_selectedColor);
+
+    const timeSlots = [
+      ('morning', 'Morning'),
+      ('afternoon', 'Afternoon'),
+      ('evening', 'Evening'),
+      ('night', 'Night'),
+      ('all', 'Anytime'),
+    ];
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.screenHorizontal,
+        vertical: AppSpacing.lg,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Habit Name
-          Text(
-            'HABIT NAME',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+          // 1. Title & Description Card
+          Container(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: border),
             ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _titleController,
-            decoration: const InputDecoration(
-              hintText: 'e.g. Morning 5km Run, Meditate 15 mins',
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          // 2. Category Selection (Presets + Custom)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'CATEGORY',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                  color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                ),
-              ),
-              InkWell(
-                onTap: _showCustomCategoryDialog,
-                borderRadius: BorderRadius.circular(4),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Row(
-                    children: [
-                      Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
-                      const SizedBox(width: 2),
-                      Text(
-                        'Custom Category',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
-                      ),
-                    ],
+            child: Column(
+              children: [
+                TextField(
+                  controller: _titleController,
+                  autofocus: widget.isNew,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: AppTypography.body(color: textPrimary).copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Habit name (e.g. Morning 5km Run)',
+                    hintStyle: TextStyle(color: textMuted, fontWeight: FontWeight.normal),
+                    filled: false,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                   ),
                 ),
-              ),
-            ],
+                Divider(height: 1, thickness: 1, color: border),
+                TextField(
+                  controller: _descController,
+                  maxLines: 2,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: AppTypography.body(color: textPrimary).copyWith(fontSize: 14),
+                  decoration: InputDecoration(
+                    hintText: 'Instructions, motivation, or triggers (optional)',
+                    hintStyle: TextStyle(color: textMuted, fontSize: 13.5),
+                    filled: false,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ...HabitCategoryPresets.all.map((cat) {
-                final isSelected = _selectedCategory.toLowerCase() == cat.name.toLowerCase();
-                final catColor = Color(cat.color);
-                return InkWell(
-                  onTap: () => _onCategorySelected(cat),
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? catColor.withValues(alpha: 0.16)
-                          : (isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated),
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      border: Border.all(
-                        color: isSelected
-                            ? catColor
-                            : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
-                        width: 1,
-                      ),
-                    ),
+
+          const SizedBox(height: AppSpacing.lg),
+
+          // 2. Priority Segmented Control
+          Text(
+            'PRIORITY',
+            style: AppTypography.caption(color: textMuted).copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'low', label: Text('Low')),
+                ButtonSegment(value: 'medium', label: Text('Medium')),
+                ButtonSegment(value: 'high', label: Text('High')),
+              ],
+              selected: {_selectedPriority},
+              onSelectionChanged: (set) => setState(() => _selectedPriority = set.first),
+              showSelectedIcon: false,
+            ),
+          ),
+
+          const SizedBox(height: AppSpacing.lg),
+
+          // 3. Inset-Grouped Settings Card (Category, Time of Day, Frequency, Dates)
+          Container(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Category Row (scalable bottom-sheet picker)
+                InkWell(
+                  onTap: () => _showCategoryPickerSheet(currentCategoryItem),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(cat.icon, size: 14, color: isSelected ? catColor : (isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary)),
-                        const SizedBox(width: 6),
-                        Text(
-                          cat.name,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected ? catColor : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: catColor.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(6),
                           ),
+                          child: Icon(currentCategoryItem.icon, size: 14, color: catColor),
                         ),
+                        const SizedBox(width: 12),
+                        Text('Category', style: AppTypography.body(color: textPrimary)),
+                        const Spacer(),
+                        Text(
+                          _selectedCategory,
+                          style: AppTypography.caption(color: textPrimary)
+                              .copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.chevron_right_rounded, size: 18, color: textMuted),
                       ],
                     ),
                   ),
-                );
-              }),
-              if (currentCategoryItem.isCustom)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Color(_selectedColor).withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(color: Color(_selectedColor), width: 1),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                ),
+                Divider(height: 1, thickness: 1, indent: 52, color: border),
+
+                // Time of Day Row + compact horizontal pills
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.star_rounded, size: 14, color: Color(_selectedColor)),
-                      const SizedBox(width: 6),
-                      Text(
-                        _selectedCategory,
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(_selectedColor)),
+                      Row(
+                        children: [
+                          Icon(Icons.wb_twilight_rounded, size: 18, color: primary),
+                          const SizedBox(width: 12),
+                          Text('Time of Day', style: AppTypography.body(color: textPrimary)),
+                          const Spacer(),
+                          Text(
+                            _timeOfDayLabel(_selectedTimeOfDay),
+                            style: AppTypography.caption(color: textSecondary)
+                                .copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: timeSlots.map((slot) {
+                            final isSel = _selectedTimeOfDay == slot.$1;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: InkWell(
+                                onTap: () => setState(() => _selectedTimeOfDay = slot.$1),
+                                borderRadius: BorderRadius.circular(AppRadius.pill),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: isSel ? primary.withValues(alpha: 0.14) : elevated,
+                                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                                    border: Border.all(color: isSel ? primary : border),
+                                  ),
+                                  child: Text(
+                                    slot.$2,
+                                    style: AppTypography.caption(
+                                      color: isSel ? primary : textSecondary,
+                                    ).copyWith(fontWeight: isSel ? FontWeight.w600 : FontWeight.w500),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ],
                   ),
                 ),
-            ],
-          ),
+                Divider(height: 1, thickness: 1, indent: 46, color: border),
 
-          const SizedBox(height: 18),
+                // Frequency
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.repeat_rounded, size: 18, color: primary),
+                          const SizedBox(width: 12),
+                          Text('Frequency', style: AppTypography.body(color: textPrimary)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(value: 'daily', label: Text('Everyday')),
+                            ButtonSegment(value: 'specific_days', label: Text('Specific Days')),
+                          ],
+                          selected: {_selectedFrequency},
+                          onSelectionChanged: (set) {
+                            final v = set.first;
+                            setState(() {
+                              _selectedFrequency = v;
+                              if (v == 'daily') {
+                                _selectedDaysOfWeek = const [1, 2, 3, 4, 5, 6, 7];
+                              }
+                            });
+                          },
+                          showSelectedIcon: false,
+                        ),
+                      ),
+                      if (_selectedFrequency == 'specific_days') ...[
+                        const SizedBox(height: 10),
+                        Row(
+                          children: List.generate(7, (i) {
+                            final weekdayNum = i + 1;
+                            final label = ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i];
+                            final isSelected = _selectedDaysOfWeek.contains(weekdayNum);
 
-          // 3. Description
-          Text(
-            'DESCRIPTION (OPTIONAL)',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextField(
-            controller: _descController,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: 'Add instructions, motivation, or triggers...',
-            ),
-          ),
+                            return Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 2),
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      if (isSelected) {
+                                        if (_selectedDaysOfWeek.length > 1) {
+                                          _selectedDaysOfWeek.remove(weekdayNum);
+                                        }
+                                      } else {
+                                        _selectedDaysOfWeek.add(weekdayNum);
+                                        _selectedDaysOfWeek.sort();
+                                      }
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: isSelected ? primary : elevated,
+                                      borderRadius: BorderRadius.circular(AppRadius.sm),
+                                      border: Border.all(color: isSelected ? primary : border),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      label,
+                                      style: AppTypography.caption(
+                                        color: isSelected
+                                            ? Theme.of(context).colorScheme.onPrimary
+                                            : textSecondary,
+                                      ).copyWith(fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                Divider(height: 1, thickness: 1, indent: 46, color: border),
 
-          const SizedBox(height: 18),
-
-          // 4. Time of Day
-          Text(
-            'TIME OF DAY',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              {'id': 'morning', 'label': 'Morning 🌅'},
-              {'id': 'afternoon', 'label': 'Afternoon ☀️'},
-              {'id': 'evening', 'label': 'Evening 🌙'},
-              {'id': 'night', 'label': 'Night 🌌'},
-              {'id': 'all', 'label': 'Anytime ⏰'},
-            ].map((slot) {
-              final isSel = _selectedTimeOfDay == slot['id'];
-              return ChoiceChip(
-                label: Text(slot['label']!),
-                selected: isSel,
-                onSelected: (val) {
-                  if (val) setState(() => _selectedTimeOfDay = slot['id']!);
-                },
-              );
-            }).toList(),
-          ),
-
-          const SizedBox(height: 18),
-
-          // 5. Priority
-          Text(
-            'PRIORITY',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'low', label: Text('Low')),
-              ButtonSegment(value: 'medium', label: Text('Medium')),
-              ButtonSegment(value: 'high', label: Text('High')),
-            ],
-            selected: {_selectedPriority},
-            onSelectionChanged: (set) => setState(() => _selectedPriority = set.first),
-            showSelectedIcon: false,
-            style: ButtonStyle(
-              shape: WidgetStateProperty.all(
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          // 6. Frequency
-          Text(
-            'FREQUENCY',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'daily', label: Text('Everyday (Daily)')),
-              ButtonSegment(value: 'specific_days', label: Text('Specific Days')),
-            ],
-            selected: {_selectedFrequency},
-            onSelectionChanged: (set) {
-              final v = set.first;
-              setState(() {
-                _selectedFrequency = v;
-                if (v == 'daily') {
-                  _selectedDaysOfWeek = const [1, 2, 3, 4, 5, 6, 7];
-                }
-              });
-            },
-            showSelectedIcon: false,
-            style: ButtonStyle(
-              shape: WidgetStateProperty.all(
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ),
-
-          if (_selectedFrequency == 'specific_days') ...[
-            const SizedBox(height: 10),
-            Row(
-              children: List.generate(7, (i) {
-                final weekdayNum = i + 1; // 1 = Mon .. 7 = Sun
-                final label = ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i];
-                final isSelected = _selectedDaysOfWeek.contains(weekdayNum);
-
-                return Expanded(
+                // Start Date Row
+                InkWell(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _selectedStartDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2035),
+                    );
+                    if (picked != null) {
+                      setState(() => _selectedStartDate = picked);
+                    }
+                  },
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          if (isSelected) {
-                            if (_selectedDaysOfWeek.length > 1) {
-                              _selectedDaysOfWeek.remove(weekdayNum);
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                    child: Row(
+                      children: [
+                        Icon(Icons.calendar_today_rounded, size: 18, color: primary),
+                        const SizedBox(width: 12),
+                        Text('Start Date', style: AppTypography.body(color: textPrimary)),
+                        const Spacer(),
+                        Text(
+                          DateFormat('MMM d, yyyy').format(_selectedStartDate),
+                          style: AppTypography.caption(color: textPrimary)
+                              .copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.chevron_right_rounded, size: 18, color: textMuted),
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(height: 1, thickness: 1, indent: 46, color: border),
+
+                // Forever Switch Row
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Row(
+                    children: [
+                      Icon(Icons.all_inclusive_rounded, size: 18, color: primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text('Forever (No End Date)', style: AppTypography.body(color: textPrimary)),
+                      ),
+                      Switch(
+                        value: _isForever,
+                        activeThumbColor: primary,
+                        onChanged: (val) {
+                          setState(() {
+                            _isForever = val;
+                            if (!val && _selectedEndDate == null) {
+                              _selectedEndDate = _selectedStartDate.add(const Duration(days: 90));
                             }
-                          } else {
-                            _selectedDaysOfWeek.add(weekdayNum);
-                            _selectedDaysOfWeek.sort();
-                          }
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Color(_selectedColor)
-                              : (isDark ? const Color(0xFF1E1E22) : const Color(0xFFE5E5EA)),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+
+                if (!_isForever) ...[
+                  Divider(height: 1, thickness: 1, indent: 46, color: border),
+                  InkWell(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate:
+                            _selectedEndDate ?? DateTime.now().add(const Duration(days: 30)),
+                        firstDate: _selectedStartDate,
+                        lastDate: DateTime(2035),
+                      );
+                      if (picked != null) {
+                        setState(() => _selectedEndDate = picked);
+                      }
+                    },
+                    borderRadius:
+                        const BorderRadius.vertical(bottom: Radius.circular(AppRadius.card)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                      child: Row(
+                        children: [
+                          Icon(Icons.event_available_rounded, size: 18, color: primary),
+                          const SizedBox(width: 12),
+                          Text('End Date', style: AppTypography.body(color: textPrimary)),
+                          const Spacer(),
+                          Text(
+                            DateFormat('MMM d, yyyy').format(_selectedEndDate ?? DateTime.now()),
+                            style: AppTypography.caption(color: textPrimary)
+                                .copyWith(fontWeight: FontWeight.w600),
                           ),
-                        ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.chevron_right_rounded, size: 18, color: textMuted),
+                        ],
                       ),
                     ),
                   ),
-                );
-              }),
+                ],
+              ],
             ),
-          ],
-
-          const SizedBox(height: 18),
-
-          // 7. Start Date & End Date
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'START DATE',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                      label: Text(
-                        DateFormat('MMM d, yyyy').format(_selectedStartDate),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: _selectedStartDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) {
-                          setState(() => _selectedStartDate = picked);
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'END DATE',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                      label: Text(
-                        _isForever
-                            ? 'Forever (No End)'
-                            : DateFormat('MMM d, yyyy').format(_selectedEndDate ?? DateTime.now()),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
-                      onPressed: _isForever
-                          ? null
-                          : () async {
-                              final picked = await showDatePicker(
-                                context: context,
-                                initialDate: _selectedEndDate ?? DateTime.now().add(const Duration(days: 30)),
-                                firstDate: _selectedStartDate,
-                                lastDate: DateTime(2035),
-                              );
-                              if (picked != null) {
-                                setState(() => _selectedEndDate = picked);
-                              }
-                            },
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ),
 
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Habit is Forever (No End Date)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            value: _isForever,
-            onChanged: (val) {
-              setState(() {
-                _isForever = val;
-                if (!val && _selectedEndDate == null) {
-                  _selectedEndDate = _selectedStartDate.add(const Duration(days: 90));
-                }
-              });
-            },
-          ),
+          const SizedBox(height: AppSpacing.xl),
 
-          const SizedBox(height: 24),
-
-          // Primary Save Changes Button
-          Builder(
-            builder: (context) {
-              final btnColor = Color(_selectedColor);
-              final fgColor = ThemeData.estimateBrightnessForColor(btnColor) == Brightness.light
-                  ? AppColors.darkBackground
-                  : Colors.white;
-              return FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: btnColor,
-                  foregroundColor: fgColor,
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.inner)),
-                ),
-                onPressed: _saveHabit,
-                child: Text(
-                  widget.isNew ? 'Create Habit' : 'Save Changes',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fgColor),
-                ),
-              );
-            },
+          // Primary Save / Create Button
+          SizedBox(
+            height: 48,
+            child: FilledButton(
+              onPressed: _saveHabit,
+              child: Text(widget.isNew ? 'Create Habit' : 'Save Changes'),
+            ),
           ),
 
           if (!widget.isNew && _currentHabit.id.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.xl),
+            Divider(color: border),
+            const SizedBox(height: AppSpacing.md),
 
             // Restart Habit Progress Button
             OutlinedButton.icon(
-              icon: const Icon(Icons.restart_alt_rounded, color: AppColors.high, size: 18),
+              icon: const Icon(Icons.restart_alt_rounded, color: AppColors.warning, size: 18),
               label: const Text(
                 'Restart Habit Progress',
-                style: TextStyle(color: AppColors.high, fontWeight: FontWeight.w700),
+                style: TextStyle(color: AppColors.warning, fontWeight: FontWeight.w600),
               ),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.high),
+                side: const BorderSide(color: AppColors.warning),
                 minimumSize: const Size.fromHeight(46),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.inner)),
               ),
               onPressed: _confirmRestartProgress,
             ),
@@ -1539,15 +1702,15 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen>
 
             // Delete Habit Button
             OutlinedButton.icon(
-              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error, size: 18),
+              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.urgent, size: 18),
               label: const Text(
                 'Delete Habit',
-                style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w700),
+                style: TextStyle(color: AppColors.urgent, fontWeight: FontWeight.w600),
               ),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.error),
+                side: const BorderSide(color: AppColors.urgent),
                 minimumSize: const Size.fromHeight(46),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.inner)),
               ),
               onPressed: _confirmDeleteHabit,
             ),

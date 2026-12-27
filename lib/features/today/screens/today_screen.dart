@@ -28,6 +28,7 @@ import '../../track/habits/screens/habit_detail_screen.dart';
 import '../../track/habits/screens/habits_screen.dart';
 import '../models/today_timeline.dart';
 import '../providers/today_provider.dart';
+import '../widgets/today_grid_view.dart';
 
 /// shadcn / iOS-style Today screen:
 /// - Fully theme-aware (Light & Dark + custom accent color)
@@ -43,6 +44,7 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> {
   final Map<String, bool> _periodExpandedOverrides = {};
+  bool _showGridView = false;
   Timer? _clockTimer;
   int _lastMinute = DateTime.now().minute;
 
@@ -72,11 +74,38 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   String _dayPeriodLabel(int minutes) {
-    final hour = minutes ~/ 60;
+    final normalized = minutes % 1440;
+    final hour = normalized ~/ 60;
     if (hour < 5) return 'Night';
     if (hour < 12) return 'Morning';
     if (hour < 17) return 'Afternoon';
     return 'Evening';
+  }
+
+  String _periodForEntry(TodayTimelineEntry entry) {
+    if (entry is RoutineBandEntry) {
+      final startMin = parseMinutesOfDay(entry.block.startTime) ?? entry.sortMinutes;
+      var endMin = parseMinutesOfDay(entry.block.endTime) ?? (startMin + 60);
+      if (endMin <= startMin) endMin += 1440;
+
+      final counts = <String, int>{};
+      for (int m = startMin; m < endMin; m += 15) {
+        final label = _dayPeriodLabel(m);
+        counts[label] = (counts[label] ?? 0) + 15;
+      }
+      if (counts.isNotEmpty) {
+        var bestLabel = _dayPeriodLabel(startMin);
+        var bestMins = -1;
+        for (final e in counts.entries) {
+          if (e.value > bestMins) {
+            bestMins = e.value;
+            bestLabel = e.key;
+          }
+        }
+        return bestLabel;
+      }
+    }
+    return _dayPeriodLabel(entry.sortMinutes);
   }
 
   AppCategory _taskCategory(TaskItem task) {
@@ -269,22 +298,85 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   if (timeline.timedEntries.isNotEmpty) {
                     slivers.add(
                       SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.screenHorizontal,
-                            AppSpacing.sm,
-                            AppSpacing.screenHorizontal,
-                            AppSpacing.cardGap,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _buildGroupedTimelineCards(
-                              context,
-                              timeline.timedEntries,
-                              nowMinutes,
-                              isDark: isDark,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.screenHorizontal,
+                                AppSpacing.sm,
+                                AppSpacing.screenHorizontal,
+                                AppSpacing.sm,
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    _showGridView ? 'Schedule Grid' : 'Timeline',
+                                    style: AppTypography.caption(color: textSecondary)
+                                        .copyWith(fontWeight: FontWeight.w600),
+                                  ),
+                                  const Spacer(),
+                                  _TodayViewToggle(
+                                    isGrid: _showGridView,
+                                    onChanged: (grid) => setState(() => _showGridView = grid),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
+                            if (_showGridView)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: AppSpacing.cardGap),
+                                child: TodayGridView(
+                                  routineBlocks:
+                                      ref.watch(todayRoutineBlocksProvider).value ?? const [],
+                                  tasks: ref.watch(tasksListProvider).value ?? const [],
+                                  nowMinutes: nowMinutes,
+                                  categoryForTask: _taskCategory,
+                                  onTaskTap: (task) => TaskViewSheet.show(context, task),
+                                  onToggleTask: (task) async {
+                                    await ref.read(taskRepositoryProvider).toggleTaskCompletion(
+                                          task.id,
+                                          !task.isCompleted,
+                                        );
+                                    LifeOsSync.invalidateTasks(ref);
+                                  },
+                                  onRescheduleTask: (task, newTime) async {
+                                    await ref.read(taskRepositoryProvider).updateTask(
+                                          task.copyWith(scheduledTime: newTime),
+                                        );
+                                    LifeOsSync.invalidateTasks(ref);
+                                  },
+                                  onResizeTask: (task, newEstimateMinutes) async {
+                                    await ref.read(taskRepositoryProvider).updateTask(
+                                          task.copyWith(estimateMinutes: newEstimateMinutes),
+                                        );
+                                    LifeOsSync.invalidateTasks(ref);
+                                  },
+                                  onRoutineTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const RoutineScreen()),
+                                  ),
+                                ),
+                              )
+                            else
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.screenHorizontal,
+                                  0,
+                                  AppSpacing.screenHorizontal,
+                                  AppSpacing.cardGap,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: _buildGroupedTimelineCards(
+                                    context,
+                                    timeline.timedEntries,
+                                    nowMinutes,
+                                    isDark: isDark,
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     );
@@ -438,10 +530,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
 
-    // Group entries by Night / Morning / Afternoon / Evening
+    // Group entries by Night / Morning / Afternoon / Evening (routine blocks by majority duration)
     final grouped = <String, List<TodayTimelineEntry>>{};
     for (final entry in entries) {
-      final period = _dayPeriodLabel(entry.sortMinutes);
+      final period = _periodForEntry(entry);
       grouped.putIfAbsent(period, () => []).add(entry);
     }
 
@@ -479,10 +571,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           case RoutineBandEntry(:final block, :final nestedTasks):
             final blockCat = AppCategory.fromString(block.category);
             periodRows.add(
-              TimeBlockRow(
+              _RoutineBandHeader(
                 key: Key('routine_band_${block.id}'),
-                timeLabel: TimeUtils.formatTo12Hour(block.startTime),
                 title: block.title,
+                timeRange:
+                    '${TimeUtils.formatTo12Hour(block.startTime)} – ${TimeUtils.formatTo12Hour(block.endTime)}',
                 category: blockCat,
                 onTap: () => Navigator.push(
                   context,
@@ -626,8 +719,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     TaskItem task, {
     required String timeLabel,
   }) {
+    String? endTimeLabel;
+    if (!task.isAllDay && task.scheduledTime != null && task.estimateMinutes > 0) {
+      final startMin = parseMinutesOfDay(task.scheduledTime);
+      if (startMin != null) {
+        final endMin = (startMin + task.estimateMinutes) % 1440;
+        final eh = (endMin ~/ 60).toString().padLeft(2, '0');
+        final em = (endMin % 60).toString().padLeft(2, '0');
+        endTimeLabel = TimeUtils.formatTo12Hour('$eh:$em');
+      }
+    }
+
     return TimeBlockRow(
       timeLabel: timeLabel,
+      endTimeLabel: endTimeLabel,
       title: task.title,
       category: _taskCategory(task),
       isCompleted: task.isCompleted,
@@ -794,6 +899,169 @@ class _QuickActionPill extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TodayViewToggle extends StatelessWidget {
+  final bool isGrid;
+  final ValueChanged<bool> onChanged;
+
+  const _TodayViewToggle({
+    required this.isGrid,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: elevated,
+        borderRadius: BorderRadius.circular(AppRadius.inner),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _toggleBtn(
+            key: const Key('today_view_list_btn'),
+            icon: Icons.view_agenda_outlined,
+            label: 'List',
+            selected: !isGrid,
+            surface: surface,
+            border: border,
+            textPrimary: textPrimary,
+            textMuted: textMuted,
+            onTap: () => onChanged(false),
+          ),
+          _toggleBtn(
+            key: const Key('today_view_grid_btn'),
+            icon: Icons.grid_view_rounded,
+            label: 'Grid',
+            selected: isGrid,
+            surface: surface,
+            border: border,
+            textPrimary: textPrimary,
+            textMuted: textMuted,
+            onTap: () => onChanged(true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _toggleBtn({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required bool selected,
+    required Color surface,
+    required Color border,
+    required Color textPrimary,
+    required Color textMuted,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: selected ? surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: selected ? Border.all(color: border) : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: selected ? textPrimary : textMuted),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: AppTypography.caption(color: selected ? textPrimary : textMuted).copyWith(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RoutineBandHeader extends StatelessWidget {
+  final String title;
+  final String timeRange;
+  final AppCategory category;
+  final VoidCallback onTap;
+
+  const _RoutineBandHeader({
+    super.key,
+    required this.title,
+    required this.timeRange,
+    required this.category,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        child: Row(
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: category.color, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.caption(color: textSecondary).copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: elevated,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(color: border),
+              ),
+              child: Text(
+                timeRange,
+                style: AppTypography.tabular(
+                  AppTypography.caption(color: textMuted).copyWith(fontSize: 11),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

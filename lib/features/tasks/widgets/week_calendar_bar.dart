@@ -26,8 +26,6 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
   late final PageController _weekPageController;
   late final PageController _monthPageController;
 
-  late DateTime _displayedMonth;
-
   @override
   void initState() {
     super.initState();
@@ -36,7 +34,6 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
     // Monday of reference week
     _anchorMonday = today.subtract(Duration(days: today.weekday - 1));
     _anchorMonth = DateTime(now.year, now.month, 1);
-    _displayedMonth = DateTime(now.year, now.month, 1);
 
     _weekPageController = PageController(initialPage: _basePage);
     _monthPageController = PageController(initialPage: _basePage);
@@ -90,10 +87,6 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
         curve: Curves.easeOutCubic,
       );
     }
-
-    setState(() {
-      _displayedMonth = DateTime(date.year, date.month, 1);
-    });
   }
 
   void _toggleExpanded() {
@@ -103,7 +96,6 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final primary = Theme.of(context).colorScheme.primary;
     final isExpanded = ref.watch(weekCalendarExpandedProvider);
     final selectedDate = ref.watch(selectedTaskDateProvider);
     final weekTaskDatesAsync = ref.watch(weekTaskDatesProvider);
@@ -118,9 +110,6 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
     ref.listen<bool>(weekCalendarExpandedProvider, (prev, nextExpanded) {
       final curDate = ref.read(selectedTaskDateProvider);
       if (nextExpanded) {
-        setState(() {
-          _displayedMonth = DateTime(curDate.year, curDate.month, 1);
-        });
         final targetMonthPage = _pageForMonth(curDate);
         if (_monthPageController.hasClients) {
           _monthPageController.jumpToPage(targetMonthPage);
@@ -135,12 +124,6 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final isToday = selectedDate.year == today.year &&
-        selectedDate.month == today.month &&
-        selectedDate.day == today.day;
-
-    final titleDate = _displayedMonth;
-    final monthYearTitle = DateFormat('MMMM yyyy').format(titleDate);
     final taskDates = weekTaskDatesAsync.value ?? <String>{};
 
     return Container(
@@ -149,107 +132,7 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 1. Month / Year title with dropdown arrow + Today pill + Chevrons when expanded
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              InkWell(
-                onTap: _toggleExpanded,
-                borderRadius: BorderRadius.circular(8),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        monthYearTitle,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        isExpanded
-                            ? Icons.keyboard_arrow_up_rounded
-                            : Icons.keyboard_arrow_down_rounded,
-                        size: 20,
-                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // Month navigation chevrons when in expanded mode
-                  if (isExpanded) ...[
-                    IconButton(
-                      icon: const Icon(Icons.chevron_left, size: 20),
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Previous Month',
-                      onPressed: () {
-                        if (_monthPageController.hasClients) {
-                          _monthPageController.previousPage(
-                            duration: const Duration(milliseconds: 250),
-                            curve: Curves.easeOutCubic,
-                          );
-                        }
-                      },
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.chevron_right, size: 20),
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Next Month',
-                      onPressed: () {
-                        if (_monthPageController.hasClients) {
-                          _monthPageController.nextPage(
-                            duration: const Duration(milliseconds: 250),
-                            curve: Curves.easeOutCubic,
-                          );
-                        }
-                      },
-                    ),
-                  ],
-
-                  if (!isToday) ...[
-                    const SizedBox(width: 4),
-                    GestureDetector(
-                      onTap: () {
-                        dateNotifier.jumpToToday();
-                        _syncWithDate(today);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(AppRadius.pill),
-                          border: Border.all(
-                            color: primary.withValues(alpha: 0.35),
-                            width: 1,
-                          ),
-                        ),
-                        child: Text(
-                          'Today',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: primary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-
-          // 2. Fixed 7-Column Weekday Header Bar (MON, TUE, WED, THU, FRI, SAT, SUN)
+          // 1. Fixed 7-Column Weekday Header Bar (MON, TUE, WED, THU, FRI, SAT, SUN)
           Padding(
             padding: const EdgeInsets.only(top: 6, bottom: 4),
             child: Row(
@@ -284,6 +167,7 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
 
           // 4. Subtle Hairline Drag / Tap Handle
           GestureDetector(
+            key: const Key('week_calendar_handle'),
             onTap: _toggleExpanded,
             onVerticalDragUpdate: (details) {
               if (details.primaryDelta != null) {
@@ -325,13 +209,6 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
       child: PageView.builder(
         controller: _weekPageController,
         pageSnapping: true,
-        onPageChanged: (pageIndex) {
-          final pageMonday = _mondayForWeekPage(pageIndex);
-          final midWeek = pageMonday.add(const Duration(days: 3));
-          setState(() {
-            _displayedMonth = DateTime(midWeek.year, midWeek.month, 1);
-          });
-        },
         itemBuilder: (context, pageIndex) {
           final pageMonday = _mondayForWeekPage(pageIndex);
           final days = List.generate(7, (i) => pageMonday.add(Duration(days: i)));
@@ -355,9 +232,6 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
                 hasTasks: hasTasks,
                 onTap: () {
                   dateNotifier.setDate(day);
-                  setState(() {
-                    _displayedMonth = DateTime(day.year, day.month, 1);
-                  });
                 },
               );
             }).toList(),
@@ -375,14 +249,11 @@ class _WeekCalendarBarState extends ConsumerState<WeekCalendarBar> {
     SelectedTaskDateNotifier dateNotifier,
   ) {
     return SizedBox(
+      key: const Key('week_calendar_month_view'),
       height: 260,
       child: PageView.builder(
         controller: _monthPageController,
         pageSnapping: true,
-        onPageChanged: (pageIndex) {
-          final month = _monthForMonthPage(pageIndex);
-          setState(() => _displayedMonth = month);
-        },
         itemBuilder: (context, pageIndex) {
           final monthFirst = _monthForMonthPage(pageIndex);
           final weekdayOfFirst = monthFirst.weekday; // 1 = Mon ... 7 = Sun

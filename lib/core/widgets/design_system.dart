@@ -305,6 +305,7 @@ class AppFilterChipRow extends StatelessWidget {
 /// and a single trailing meta/action widget on the right.
 class TimeBlockRow extends StatelessWidget {
   final String timeLabel;
+  final String? endTimeLabel;
   final String title;
   final AppCategory category;
   final bool isCompleted;
@@ -315,6 +316,7 @@ class TimeBlockRow extends StatelessWidget {
   const TimeBlockRow({
     super.key,
     required this.timeLabel,
+    this.endTimeLabel,
     required this.title,
     required this.category,
     this.isCompleted = false,
@@ -329,6 +331,7 @@ class TimeBlockRow extends StatelessWidget {
     final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
     final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final textMuted = isDark ? AppColors.darkTextTertiary : AppColors.lightTextMuted;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
 
     return InkWell(
       onTap: onTap,
@@ -342,14 +345,45 @@ class TimeBlockRow extends StatelessWidget {
             children: [
               SizedBox(
                 width: 68,
-                child: Text(
-                  timeLabel,
-                  style: AppTypography.tabular(
-                    AppTypography.caption(
-                      color: isCompleted ? textMuted : textSecondary,
-                    ),
-                  ),
-                ),
+                child: endTimeLabel == null
+                    ? Text(
+                        timeLabel,
+                        style: AppTypography.tabular(
+                          AppTypography.caption(
+                            color: isCompleted ? textMuted : textSecondary,
+                          ),
+                        ),
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            timeLabel,
+                            style: AppTypography.tabular(
+                              AppTypography.caption(
+                                color: isCompleted ? textMuted : textSecondary,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 18, top: 2, bottom: 2),
+                            child: Container(
+                              width: 1,
+                              height: 8,
+                              color: border,
+                            ),
+                          ),
+                          Text(
+                            endTimeLabel!,
+                            style: AppTypography.tabular(
+                              AppTypography.caption(
+                                color: textMuted,
+                              ).copyWith(fontSize: 11),
+                            ),
+                          ),
+                        ],
+                      ),
               ),
               Container(
                 width: AppSpacing.categoryDotSize,

@@ -28,6 +28,7 @@ class LifeOsSync {
     ref.invalidate(dailyLifeScoreProvider);
     ref.invalidate(activityHeatmapProvider);
     ref.invalidate(gamificationProfileProvider);
+    ref.invalidate(gamificationXpLogsProvider);
   }
 
   static void invalidateHabits(WidgetRef ref) {
@@ -36,6 +37,7 @@ class LifeOsSync {
     ref.invalidate(dailyLifeScoreProvider);
     ref.invalidate(activityHeatmapProvider);
     ref.invalidate(gamificationProfileProvider);
+    ref.invalidate(gamificationXpLogsProvider);
   }
 
   static void invalidateHealth(WidgetRef ref) {

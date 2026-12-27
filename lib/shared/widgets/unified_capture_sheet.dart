@@ -12,6 +12,7 @@ import '../../features/health/screens/health_screen.dart';
 import '../../features/knowledge_hub/widgets/quick_capture_hub_sheet.dart';
 import '../../features/notes/screens/note_edit_screen.dart';
 import '../../features/tasks/providers/task_provider.dart';
+import '../../features/tasks/screens/create_task_screen.dart';
 import '../../features/track/habits/screens/habit_detail_screen.dart';
 
 enum CaptureItemType {
@@ -135,7 +136,32 @@ class _UnifiedCaptureSheetState extends ConsumerState<UnifiedCaptureSheet> {
                   ),
                 ),
               ),
-              Text('Capture', style: AppTypography.title(color: textPrimary)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text('Capture', style: AppTypography.title(color: textPrimary)),
+                  ),
+                  if (_selectedType == CaptureItemType.task)
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        CreateTaskScreen.open(context);
+                      },
+                      style: TextButton.styleFrom(
+                        minimumSize: Size.zero,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: Icon(Icons.open_in_new_rounded, size: 15, color: primary),
+                      label: Text(
+                        'Capture in details',
+                        style: AppTypography.caption(color: primary).copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: AppSpacing.md),
 
               // Type Selector Pills

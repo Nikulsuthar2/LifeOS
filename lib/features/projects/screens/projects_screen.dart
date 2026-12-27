@@ -22,53 +22,109 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     final titleController = TextEditingController();
     final descController = TextEditingController();
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('New Project'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleController,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Project Name',
-                hintText: 'e.g. LifeOS Flutter App, Money Tracker',
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: descController,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Description / Scope',
-                hintText: 'Deliverables and tech stack...',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () async {
-              final title = titleController.text.trim();
-              if (title.isEmpty) return;
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final isDark = Theme.of(sheetCtx).brightness == Brightness.dark;
+        final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+        final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+        final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+        final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
-              final project = Project(
-                id: const Uuid().v4(),
-                title: title,
-                description: descController.text.trim(),
-                color: 0xFF6366F1,
-              );
-              await ref.read(goalRepositoryProvider).insertProject(project);
-              LifeOsSync.invalidatePlan(ref);
-              if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-            },
-            child: const Text('Create Project'),
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
+          child: Container(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+              border: Border(top: BorderSide(color: border)),
+            ),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.md,
+              AppSpacing.xl,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: border,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Row(
+                  children: [
+                    Icon(Icons.layers_outlined, size: 20, color: AppCategory.work.color),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'New Project',
+                        style: AppTypography.title(color: textPrimary),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(sheetCtx),
+                      icon: Icon(Icons.close, size: 20, color: textMuted),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                TextField(
+                  controller: titleController,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Project Name',
+                    hintText: 'e.g. LifeOS Flutter App, Money Tracker',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                TextField(
+                  controller: descController,
+                  maxLines: 2,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Description / Scope',
+                    hintText: 'Deliverables and tech stack...',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () async {
+                      final title = titleController.text.trim();
+                      if (title.isEmpty) return;
+
+                      final project = Project(
+                        id: const Uuid().v4(),
+                        title: title,
+                        description: descController.text.trim(),
+                        color: 0xFF6366F1,
+                      );
+                      await ref.read(goalRepositoryProvider).insertProject(project);
+                      LifeOsSync.invalidatePlan(ref);
+                      if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                    },
+                    child: const Text('Create Project'),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -163,12 +219,14 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
               final project = projects[index];
               final pct = (project.progressPercentage * 100).round();
               final upcomingCount = project.features.where((f) => f.status == 'upcoming').length;
-              final inProgressCount = project.features.where((f) => f.status == 'in_progress').length;
+              final inProgressCount =
+                  project.features.where((f) => f.status == 'in_progress').length;
               final doneCount = project.features.where((f) => f.status == 'done').length;
               final totalCount = project.features.length;
               final isComplete = totalCount > 0 && pct == 100;
 
               return AppCard(
+                padding: const EdgeInsets.all(18),
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -188,6 +246,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                             style: AppTypography.title(color: textPrimary),
                           ),
                         ),
+                        const SizedBox(width: AppSpacing.sm),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
@@ -211,7 +270,7 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                       ],
                     ),
                     if (project.description.isNotEmpty) ...[
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: 6),
                       Text(
                         project.description,
                         maxLines: 2,
@@ -219,22 +278,22 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                         style: AppTypography.caption(color: textSecondary),
                       ),
                     ],
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: 14),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(AppRadius.pill),
                       child: LinearProgressIndicator(
                         value: project.progressPercentage,
-                        minHeight: 4,
+                        minHeight: 5,
                         backgroundColor: border,
                         valueColor: AlwaysStoppedAnimation<Color>(
                           isComplete ? AppColors.success : primary,
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const SizedBox(height: 14),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         _StageStatPill(
                           label: 'Upcoming $upcomingCount',
@@ -341,73 +400,286 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen>
     String status = _stages[_tabController.index];
     String priority = 'medium';
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Add Feature / Deliverable'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: titleController,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Feature Title',
-                  hintText: 'e.g. SQLite Offline Cache Layer',
-                ),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: status,
-                decoration: const InputDecoration(labelText: 'Initial Stage'),
-                items: const [
-                  DropdownMenuItem(value: 'upcoming', child: Text('Upcoming')),
-                  DropdownMenuItem(value: 'in_progress', child: Text('In Progress')),
-                  DropdownMenuItem(value: 'done', child: Text('Done')),
-                ],
-                onChanged: (val) {
-                  if (val != null) setDialogState(() => status = val);
-                },
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: priority,
-                decoration: const InputDecoration(labelText: 'Priority'),
-                items: const [
-                  DropdownMenuItem(value: 'low', child: Text('Low')),
-                  DropdownMenuItem(value: 'medium', child: Text('Medium')),
-                  DropdownMenuItem(value: 'high', child: Text('High')),
-                  DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
-                ],
-                onChanged: (val) {
-                  if (val != null) setDialogState(() => priority = val);
-                },
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () async {
-                final title = titleController.text.trim();
-                if (title.isEmpty) return;
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+          final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+          final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+          final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
-                final feature = ProjectFeature(
-                  id: const Uuid().v4(),
-                  projectId: projectId,
-                  title: title,
-                  status: status,
-                  priority: priority,
-                );
-                await ref.read(goalRepositoryProvider).insertProjectFeature(feature);
-                LifeOsSync.invalidatePlan(ref);
-                if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-              },
-              child: const Text('Add Feature'),
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+                border: Border(top: BorderSide(color: border)),
+              ),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.xl,
+                AppSpacing.xl,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: border,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Icon(Icons.add_task_rounded, size: 20, color: AppCategory.work.color),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Add Feature / Deliverable',
+                          style: AppTypography.title(color: textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        icon: Icon(Icons.close, size: 20, color: textMuted),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  TextField(
+                    controller: titleController,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      labelText: 'Feature Title',
+                      hintText: 'e.g. SQLite Offline Cache Layer',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<String>(
+                    initialValue: status,
+                    decoration: const InputDecoration(labelText: 'Initial Stage'),
+                    items: const [
+                      DropdownMenuItem(value: 'upcoming', child: Text('Upcoming')),
+                      DropdownMenuItem(value: 'in_progress', child: Text('In Progress')),
+                      DropdownMenuItem(value: 'done', child: Text('Done')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) setSheetState(() => status = val);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<String>(
+                    initialValue: priority,
+                    decoration: const InputDecoration(labelText: 'Priority'),
+                    items: const [
+                      DropdownMenuItem(value: 'low', child: Text('Low')),
+                      DropdownMenuItem(value: 'medium', child: Text('Medium')),
+                      DropdownMenuItem(value: 'high', child: Text('High')),
+                      DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) setSheetState(() => priority = val);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: () async {
+                        final title = titleController.text.trim();
+                        if (title.isEmpty) return;
+
+                        final feature = ProjectFeature(
+                          id: const Uuid().v4(),
+                          projectId: projectId,
+                          title: title,
+                          status: status,
+                          priority: priority,
+                        );
+                        await ref.read(goalRepositoryProvider).insertProjectFeature(feature);
+                        LifeOsSync.invalidatePlan(ref);
+                        if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                      },
+                      child: const Text('Add Feature'),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showBulkPasteFeaturesSheet(String projectId) {
+    final pasteController = TextEditingController();
+
+    List<({String title, String priority, String status})> parseLines(String raw) {
+      final results = <({String title, String priority, String status})>[];
+      for (final rawLine in raw.split('\n')) {
+        final line = rawLine.trim();
+        if (line.isEmpty) continue;
+        final parts = line.split(';');
+        final title = parts[0].trim();
+        if (title.isEmpty) continue;
+
+        final prioCode = parts.length > 1 ? parts[1].trim().toLowerCase() : 'm';
+        final priority = switch (prioCode) {
+          'u' || 'urgent' => 'urgent',
+          'h' || 'high' => 'high',
+          'l' || 'low' => 'low',
+          _ => 'medium',
+        };
+
+        final stateCode = parts.length > 2 ? parts[2].trim().toLowerCase() : 'u';
+        final status = switch (stateCode) {
+          'p' || 'in_progress' || 'progress' || 'doing' || 'active' => 'in_progress',
+          'd' || 'done' || 'complete' || 'completed' => 'done',
+          _ => 'upcoming',
+        };
+
+        results.add((title: title, priority: priority, status: status));
+      }
+      return results;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+          final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+          final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+          final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+          final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+          final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
+          final parsed = parseLines(pasteController.text);
+
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+                border: Border(top: BorderSide(color: border)),
+              ),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.xl,
+                AppSpacing.xl,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: border,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Icon(Icons.playlist_add_rounded, size: 22, color: AppCategory.work.color),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Bulk Paste Features',
+                          style: AppTypography.title(color: textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        icon: Icon(Icons.close, size: 20, color: textMuted),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: elevated,
+                      borderRadius: BorderRadius.circular(AppRadius.inner),
+                      border: Border.all(color: border),
+                    ),
+                    child: Text(
+                      'Format: Title;Priority(U|H|M|L);State(U|P|D)\nExample:\nAuth Flow;U;U\nOffline Sync;H;P',
+                      style: AppTypography.caption(color: textSecondary).copyWith(fontSize: 11.5),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: pasteController,
+                    autofocus: true,
+                    minLines: 4,
+                    maxLines: 8,
+                    onChanged: (_) => setSheetState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'Paste feature lines',
+                      hintText: 'feature1;U;U\nfeature2;H;P',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: parsed.isEmpty
+                          ? null
+                          : () async {
+                              final repo = ref.read(goalRepositoryProvider);
+                              for (final item in parsed) {
+                                await repo.insertProjectFeature(
+                                  ProjectFeature(
+                                    id: const Uuid().v4(),
+                                    projectId: projectId,
+                                    title: item.title,
+                                    priority: item.priority,
+                                    status: item.status,
+                                  ),
+                                );
+                              }
+                              LifeOsSync.invalidatePlan(ref);
+                              if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                            },
+                      child: Text(
+                        parsed.isEmpty
+                            ? 'Add Features'
+                            : 'Add ${parsed.length} Feature${parsed.length == 1 ? '' : 's'}',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -511,6 +783,11 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen>
         title: Text(project.title, style: AppTypography.title(color: textPrimary)),
         actions: [
           IconButton(
+            tooltip: 'Bulk Paste Features',
+            icon: Icon(Icons.playlist_add_rounded, color: textSecondary),
+            onPressed: () => _showBulkPasteFeaturesSheet(project.id),
+          ),
+          IconButton(
             tooltip: 'Add Feature',
             icon: Icon(Icons.add_rounded, color: textPrimary),
             onPressed: () => _showAddFeatureDialog(project.id),
@@ -605,7 +882,9 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen>
             child: TabBarView(
               controller: _tabController,
               children: _stages.map((stage) {
-                final stageFeatures = project.features.where((f) => f.status == stage).toList();
+                const prioOrder = {'urgent': 0, 'high': 1, 'medium': 2, 'low': 3};
+                final stageFeatures = project.features.where((f) => f.status == stage).toList()
+                  ..sort((a, b) => (prioOrder[a.priority] ?? 2).compareTo(prioOrder[b.priority] ?? 2));
                 if (stageFeatures.isEmpty) {
                   return Center(
                     child: Padding(
@@ -642,13 +921,32 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen>
                         ? AppColors.success
                         : (feat.status == 'in_progress' ? AppColors.warning : textMuted);
 
+                    final prioColor = switch (feat.priority) {
+                      'urgent' => AppColors.urgent,
+                      'high' => AppColors.warning,
+                      'low' => AppColors.success,
+                      _ => primary,
+                    };
+                    final prioLabel = switch (feat.priority) {
+                      'urgent' => 'Urg',
+                      'high' => 'High',
+                      'low' => 'Low',
+                      _ => 'Med',
+                    };
+
                     return AppCard(
+                      padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // Row 1: Status icon + full-width feature title
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(statusIcon, size: 19, color: statusColor),
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Icon(statusIcon, size: 18, color: statusColor),
+                              ),
                               const SizedBox(width: AppSpacing.md),
                               Expanded(
                                 child: Text(
@@ -658,6 +956,12 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen>
                                   ),
                                 ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          // Row 2: Priority (colored) + State Switcher (flex: 1) + Rounded Delete button
+                          Row(
+                            children: [
                               PopupMenuButton<String>(
                                 tooltip: 'Change Priority',
                                 onSelected: (prio) async {
@@ -673,96 +977,124 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen>
                                   PopupMenuItem(value: 'low', child: Text('Low')),
                                 ],
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  height: 34,
+                                  padding: const EdgeInsets.symmetric(horizontal: 9),
                                   decoration: BoxDecoration(
-                                    color: elevated,
-                                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                                    border: Border.all(color: border),
+                                    color: prioColor.withValues(alpha: 0.13),
+                                    borderRadius: BorderRadius.circular(AppRadius.inner),
+                                    border: Border.all(color: prioColor.withValues(alpha: 0.35)),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text(
-                                        feat.priority.toUpperCase(),
-                                        style: AppTypography.caption(
-                                          color: feat.priority == 'urgent'
-                                              ? AppColors.urgent
-                                              : textSecondary,
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: prioColor,
+                                          shape: BoxShape.circle,
                                         ),
                                       ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        prioLabel,
+                                        style: AppTypography.caption(color: prioColor)
+                                            .copyWith(fontSize: 11, fontWeight: FontWeight.w700),
+                                      ),
                                       const SizedBox(width: 2),
-                                      Icon(Icons.unfold_more_rounded, size: 12, color: textMuted),
+                                      Icon(Icons.unfold_more_rounded, size: 12, color: prioColor),
                                     ],
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 6),
-                              IconButton(
-                                tooltip: 'Delete Feature',
-                                icon: Icon(Icons.delete_outline_rounded, size: 17, color: textMuted),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-                                onPressed: () => _confirmDeleteFeature(feat),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          // 1-Tap Inline Stage Switcher (no dropdown)
-                          Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              color: elevated,
-                              borderRadius: BorderRadius.circular(AppRadius.inner),
-                              border: Border.all(color: border),
-                            ),
-                            child: Row(
-                              children: [
-                                for (final target in const [
-                                  ('upcoming', 'Upcoming'),
-                                  ('in_progress', 'In Progress'),
-                                  ('done', 'Done'),
-                                ])
-                                  Expanded(
-                                    child: GestureDetector(
-                                      onTap: feat.status == target.$1
-                                          ? null
-                                          : () async {
-                                              await ref
-                                                  .read(goalRepositoryProvider)
-                                                  .updateProjectFeatureStatus(feat.id, target.$1);
-                                              LifeOsSync.invalidatePlan(ref);
-                                            },
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(vertical: 6),
-                                        decoration: BoxDecoration(
-                                          color: feat.status == target.$1
-                                              ? (isDark
-                                                  ? AppColors.darkSurface
-                                                  : AppColors.lightSurface)
-                                              : Colors.transparent,
-                                          borderRadius: BorderRadius.circular(AppRadius.sm),
-                                          border: feat.status == target.$1
-                                              ? Border.all(color: border)
-                                              : null,
-                                        ),
-                                        child: Text(
-                                          target.$2,
-                                          textAlign: TextAlign.center,
-                                          style: AppTypography.caption(
-                                            color: feat.status == target.$1
-                                                ? textPrimary
-                                                : textSecondary,
-                                          ).copyWith(
-                                            fontWeight: feat.status == target.$1
-                                                ? FontWeight.w600
-                                                : FontWeight.w500,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 1,
+                                child: Container(
+                                  height: 34,
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    color: elevated,
+                                    borderRadius: BorderRadius.circular(AppRadius.inner),
+                                    border: Border.all(color: border),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      for (final target in const [
+                                        ('upcoming', 'Todo'),
+                                        ('in_progress', 'Doing'),
+                                        ('done', 'Done'),
+                                      ])
+                                        Expanded(
+                                          child: GestureDetector(
+                                            onTap: feat.status == target.$1
+                                                ? null
+                                                : () async {
+                                                    await ref
+                                                        .read(goalRepositoryProvider)
+                                                        .updateProjectFeatureStatus(
+                                                          feat.id,
+                                                          target.$1,
+                                                        );
+                                                    LifeOsSync.invalidatePlan(ref);
+                                                  },
+                                            child: Container(
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: feat.status == target.$1
+                                                    ? (isDark
+                                                        ? AppColors.darkSurface
+                                                        : AppColors.lightSurface)
+                                                    : Colors.transparent,
+                                                borderRadius: BorderRadius.circular(AppRadius.sm),
+                                                border: feat.status == target.$1
+                                                    ? Border.all(color: border)
+                                                    : null,
+                                              ),
+                                              child: Text(
+                                                target.$2,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTypography.caption(
+                                                  color: feat.status == target.$1
+                                                      ? textPrimary
+                                                      : textSecondary,
+                                                ).copyWith(
+                                                  fontSize: 11,
+                                                  fontWeight: feat.status == target.$1
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              InkWell(
+                                onTap: () => _confirmDeleteFeature(feat),
+                                borderRadius: BorderRadius.circular(AppRadius.inner),
+                                child: Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.urgent.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(AppRadius.inner),
+                                    border: Border.all(
+                                      color: AppColors.urgent.withValues(alpha: 0.3),
                                     ),
                                   ),
-                              ],
-                            ),
+                                  child: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 17,
+                                    color: AppColors.urgent,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

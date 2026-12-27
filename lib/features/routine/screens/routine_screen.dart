@@ -5,8 +5,10 @@ import 'package:uuid/uuid.dart';
 import '../../../core/models/routine.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/utils/time_utils.dart';
-import '../../../core/widgets/cosmic_widgets.dart';
+import '../../../core/widgets/design_system.dart';
+import '../../settings/screens/settings_screen.dart';
 import '../providers/routine_provider.dart';
 import '../repositories/routine_repository.dart';
 
@@ -17,259 +19,287 @@ class RoutineScreen extends ConsumerStatefulWidget {
   ConsumerState<RoutineScreen> createState() => _RoutineScreenState();
 }
 
-class _RoutineScreenState extends ConsumerState<RoutineScreen> {
+class _RoutineScreenState extends ConsumerState<RoutineScreen> with SingleTickerProviderStateMixin {
   final _uuid = const Uuid();
+  late final TabController _tabController;
+
+  late final List<(int, String)> _dayTabs = [
+    (0, 'All'),
+    (DateTime.now().weekday, 'Today'),
+    (1, 'Mon'),
+    (2, 'Tue'),
+    (3, 'Wed'),
+    (4, 'Thu'),
+    (5, 'Fri'),
+    (6, 'Sat'),
+    (7, 'Sun'),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    final currentDay = ref.read(selectedRoutineWeekdayProvider);
+    final initialIdx = _dayTabs.indexWhere((t) => t.$1 == currentDay);
+    _tabController = TabController(
+      length: _dayTabs.length,
+      vsync: this,
+      initialIndex: initialIdx >= 0 ? initialIdx : 0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
 
     final routineAsync = ref.watch(filteredRoutineBlocksProvider);
-    final selectedWeekday = ref.watch(selectedRoutineWeekdayProvider);
     final activeBlock = ref.watch(currentActiveBlockProvider);
     final timeStr = DateFormat('h:mm a').format(DateTime.now());
 
-    final dayOptions = <int, String>{
-      DateTime.now().weekday: 'Today',
-      0: 'All',
-      1: 'Mon',
-      2: 'Tue',
-      3: 'Wed',
-      4: 'Thu',
-      5: 'Fri',
-      6: 'Sat',
-      7: 'Sun',
-    };
-
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: bg,
       appBar: AppBar(
-        titleSpacing: AppSpacing.lg,
-        title: const Text(
-          '24-Hour Routine',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
-        ),
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 4,
+        leading: Navigator.canPop(context)
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: textPrimary),
+                onPressed: () => Navigator.pop(context),
+              )
+            : null,
+        title: Text('24-Hour Routine', style: AppTypography.title(color: textPrimary)),
         actions: [
           IconButton(
             tooltip: 'Add Time Block',
-            icon: const Icon(Icons.add_rounded),
+            icon: Icon(Icons.add_rounded, size: 22, color: textPrimary),
             onPressed: () => _showAddEditBlockSheet(),
           ),
-          const SizedBox(width: 6),
+          IconButton(
+            tooltip: 'Settings',
+            icon: Icon(Icons.settings_outlined, size: 21, color: textSecondary),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+          const SizedBox(width: 4),
         ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Active Now Cosmic Banner
+          // 1. Active Now Card (above TabBar)
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, 10),
-            child: CosmicCard(
-              leftAccentColor: activeBlock?.color ?? primary,
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              AppSpacing.sm,
+              AppSpacing.screenHorizontal,
+              AppSpacing.sm,
+            ),
+            child: AppCard(
+              accentEdgeColor: activeBlock?.color ?? primary,
               padding: const EdgeInsets.all(14),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: (activeBlock?.color ?? primary).withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      activeBlock != null ? Icons.play_arrow_rounded : Icons.schedule_rounded,
-                      color: activeBlock?.color ?? primary,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: (activeBlock?.color ?? primary).withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                activeBlock != null ? 'ACTIVE NOW • $timeStr' : 'FREE TIME • $timeStr',
-                                style: TextStyle(
-                                  color: activeBlock?.color ?? primary,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                            const Spacer(),
-                            if (activeBlock != null)
-                              Text(
-                                activeBlock.formattedDuration,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: activeBlock.color,
-                                ),
-                              ),
-                          ],
+                  Row(
+                    children: [
+                      Text(
+                        activeBlock != null ? 'ACTIVE NOW · $timeStr' : 'FREE TIME · $timeStr',
+                        style: AppTypography.caption(color: activeBlock?.color ?? primary).copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
                         ),
-                        const SizedBox(height: 6),
+                      ),
+                      const Spacer(),
+                      if (activeBlock != null)
                         Text(
-                          activeBlock?.title ?? 'No scheduled block right now',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                        ),
-                        if (activeBlock != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            '${TimeUtils.formatTo12Hour(activeBlock.startTime)} – ${TimeUtils.formatTo12Hour(activeBlock.endTime)} • ${activeBlock.category}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            ),
+                          activeBlock.formattedDuration,
+                          style: AppTypography.tabular(
+                            AppTypography.caption(color: activeBlock.color)
+                                .copyWith(fontWeight: FontWeight.w600),
                           ),
-                        ],
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
+                  const SizedBox(height: 6),
+                  Text(
+                    activeBlock?.title ?? 'No scheduled block right now',
+                    style: AppTypography.title(color: textPrimary),
+                  ),
+                  if (activeBlock != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '${TimeUtils.formatTo12Hour(activeBlock.startTime)} – ${TimeUtils.formatTo12Hour(activeBlock.endTime)} · ${activeBlock.category}',
+                      style: AppTypography.caption(color: textSecondary),
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
 
-          // 2. Day Selector Segmented Bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 10),
-            child: CosmicSegmentedTabs<int>(
-              isScrollable: true,
-              items: dayOptions.keys.toList(),
-              selected: selectedWeekday,
-              labelBuilder: (k) => dayOptions[k] ?? 'Day',
-              onSelected: (k) => ref.read(selectedRoutineWeekdayProvider.notifier).state = k,
-            ),
+          // 2. Native TabBar (All first, then Today, Mon..Sun) + 1px bottom border
+          TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
+            indicatorColor: primary,
+            indicatorWeight: 2,
+            labelColor: textPrimary,
+            unselectedLabelColor: textSecondary,
+            labelStyle: AppTypography.caption(color: textPrimary)
+                .copyWith(fontWeight: FontWeight.w600),
+            unselectedLabelStyle: AppTypography.caption(color: textSecondary),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            onTap: (index) {
+              ref.read(selectedRoutineWeekdayProvider.notifier).state = _dayTabs[index].$1;
+            },
+            tabs: _dayTabs.map((t) => Tab(height: 42, text: t.$2)).toList(),
           ),
+          Container(height: 1, color: border),
 
-          // 3. Routine Cycle List
+          // 3. Full-width Flat Routine Blocks (no card, no border radius)
           Expanded(
             child: routineAsync.when(
               loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
               error: (e, _) => Center(child: Text('Error loading routine: $e')),
               data: (blocks) {
                 if (blocks.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.xl),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.schedule_rounded, size: 48, color: primary.withValues(alpha: 0.5)),
-                          const SizedBox(height: 12),
-                          const Text('No blocks for this day', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Tap + above to customize this day\'s 24-hour routine.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                            ),
-                          ),
-                        ],
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenHorizontal),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: AppCard(
+                        child: AppEmptyState(
+                          icon: Icons.schedule_rounded,
+                          message: 'No blocks for this day. Customize your 24-hour routine.',
+                          actionLabel: 'Add Time Block',
+                          onAction: () => _showAddEditBlockSheet(),
+                        ),
                       ),
                     ),
                   );
                 }
 
                 return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 104),
+                  padding: const EdgeInsets.only(bottom: 104, left: 20),
                   itemCount: blocks.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  separatorBuilder: (_, _) => Divider(height: 1, thickness: 1, color: border),
                   itemBuilder: (context, index) {
                     final block = blocks[index];
                     final isNow = block.isNow();
 
-                    return CosmicCard(
-                      leftAccentColor: block.color,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    return InkWell(
                       onTap: () => _showAddEditBlockSheet(block: block),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 72,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  TimeUtils.formatTo12Hour(block.startTime),
-                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                                ),
-                                Text(
-                                  TimeUtils.formatTo12Hour(block.endTime),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                  ),
-                                ),
-                              ],
-                            ),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: isNow ? block.color.withValues(alpha: 0.06) : surface,
+                          border: Border(
+                            top: index == 0 ? BorderSide(color: border) : BorderSide.none,
+                            bottom: index == blocks.length - 1
+                                ? BorderSide(color: border)
+                                : BorderSide.none,
+                            left: BorderSide(color: block.color, width: 3.5),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        block.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
-                                      ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.screenHorizontal,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 72,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    TimeUtils.formatTo12Hour(block.startTime),
+                                    style: AppTypography.tabular(
+                                      AppTypography.caption(color: textPrimary)
+                                          .copyWith(fontWeight: FontWeight.w600),
                                     ),
-                                    if (isNow)
-                                      Container(
-                                        margin: const EdgeInsets.only(left: 6),
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: block.color.withValues(alpha: 0.16),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    TimeUtils.formatTo12Hour(block.endTime),
+                                    style: AppTypography.tabular(
+                                      AppTypography.caption(color: textMuted)
+                                          .copyWith(fontSize: 11),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
                                         child: Text(
-                                          'NOW',
-                                          style: TextStyle(
-                                            color: block.color,
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
+                                          block.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: AppTypography.body(color: textPrimary)
+                                              .copyWith(fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                      if (isNow)
+                                        Container(
+                                          margin: const EdgeInsets.only(left: 6),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: block.color.withValues(alpha: 0.16),
+                                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                                          ),
+                                          child: Text(
+                                            'NOW',
+                                            style: TextStyle(
+                                              color: block.color,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${block.category} • ${block.formattedDuration} • ${block.daysSummaryLabel}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                    ],
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${block.category} · ${block.formattedDuration} · ${block.daysSummaryLabel}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.caption(color: textSecondary),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                          ),
-                        ],
+                            Icon(Icons.chevron_right_rounded, size: 18, color: textMuted),
+                          ],
+                        ),
                       ),
                     );
                   },

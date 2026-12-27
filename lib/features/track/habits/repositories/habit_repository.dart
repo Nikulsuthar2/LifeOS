@@ -450,6 +450,9 @@ class HabitRepository {
     int failedCount = 0;
     int pendingCount = 0;
 
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
     for (int day = 1; day <= daysInMonth; day++) {
       final dt = DateTime(year, month, day);
       final dStr = DateFormat('yyyy-MM-dd').format(dt);
@@ -463,8 +466,8 @@ class HabitRepository {
         failedCount++;
         currentRunning = 0;
       } else {
-        pendingCount++;
-        if (isDayEnabled(habit, dt)) {
+        if (isDayEnabled(habit, dt) && !dt.isAfter(today)) {
+          pendingCount++;
           currentRunning = 0;
         }
       }

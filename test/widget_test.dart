@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:life_os/core/models/habit.dart';
+import 'package:life_os/core/models/routine.dart';
 import 'package:life_os/core/models/task.dart';
 import 'package:life_os/core/utils/time_utils.dart';
 import 'package:life_os/core/widgets/metric_card.dart';
@@ -14,6 +15,7 @@ import 'package:life_os/features/tasks/widgets/task_calendar_view.dart';
 import 'package:life_os/features/tasks/widgets/task_card.dart';
 import 'package:life_os/features/tasks/widgets/task_view_sheet.dart';
 import 'package:life_os/features/tasks/widgets/week_calendar_bar.dart';
+import 'package:life_os/features/today/models/today_timeline.dart';
 import 'package:life_os/features/track/habits/repositories/habit_repository.dart';
 import 'package:life_os/features/track/habits/widgets/habit_card.dart';
 import 'package:life_os/features/track/habits/widgets/habit_view_sheet.dart';
@@ -165,24 +167,31 @@ void main() {
     expect(find.text('SAT'), findsOneWidget);
     expect(find.text('SUN'), findsOneWidget);
 
-    // Down arrow is visible in collapsed mode
-    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsNothing);
+    // Initially collapsed (AnimatedCrossFade shows first child = week view)
+    expect(
+      tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade)).crossFadeState,
+      CrossFadeState.showFirst,
+    );
 
-    // Tap dropdown to expand
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+    // Tap handle to expand
+    await tester.tap(find.byKey(const Key('week_calendar_handle')));
     await tester.pumpAndSettle();
 
-    // Now up arrow is visible in expanded mode in the exact same component
-    expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_left), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+    // Now expanded to month view
+    expect(find.byKey(const Key('week_calendar_month_view')), findsOneWidget);
+    expect(
+      tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade)).crossFadeState,
+      CrossFadeState.showSecond,
+    );
 
-    // Tap up arrow to collapse back
-    await tester.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
+    // Tap handle to collapse back
+    await tester.tap(find.byKey(const Key('week_calendar_handle')));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
+    expect(
+      tester.widget<AnimatedCrossFade>(find.byType(AnimatedCrossFade)).crossFadeState,
+      CrossFadeState.showFirst,
+    );
   });
 
   testWidgets('MainNavigationShell renders glassmorphic bar with Today, Plan, Hub, Health and prominent center Capture button', (WidgetTester tester) async {
@@ -261,19 +270,17 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Initially collapsed (down arrow & Month pill visible)
+    // Initially collapsed (down arrow visible)
     expect(find.byIcon(Icons.keyboard_arrow_down_rounded), findsOneWidget);
-    expect(find.text('Month'), findsOneWidget);
     expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsNothing);
 
-    // Tap manual Month expand pill
-    await tester.tap(find.text('Month'));
+    // Tap date header to expand calendar
+    await tester.tap(find.byKey(const Key('tasks_calendar_toggle')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    // Now expanded to month (up arrow & Week pill visible)
+    // Now expanded to month (up arrow visible)
     expect(find.byIcon(Icons.keyboard_arrow_up_rounded), findsOneWidget);
-    expect(find.text('Week'), findsOneWidget);
   });
 
   testWidgets('HabitCard displays title, frequency, 7 days of week, and action buttons', (WidgetTester tester) async {
@@ -463,5 +470,46 @@ void main() {
     expect(find.text('Top Focus'), findsOneWidget);
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);
     expect(find.text('High'), findsOneWidget);
+  });
+
+  test('buildTodayTimeline treats routine block endTime as exclusive [start, end)', () {
+    const morningBlock = RoutineBlock(
+      id: 'b1',
+      title: 'Morning Focus',
+      startTime: '10:00',
+      endTime: '12:00',
+      category: 'Work',
+    );
+    const afternoonBlock = RoutineBlock(
+      id: 'b2',
+      title: 'Afternoon Block',
+      startTime: '12:00',
+      endTime: '15:00',
+      category: 'Work',
+    );
+    final task1159 = TaskItem(
+      id: 't1',
+      title: 'Before Noon',
+      scheduledTime: '11:59',
+    );
+    final task1200 = TaskItem(
+      id: 't2',
+      title: 'Noon Task',
+      scheduledTime: '12:00',
+    );
+
+    final result = buildTodayTimeline(
+      routineBlocks: const [afternoonBlock, morningBlock],
+      tasks: [task1159, task1200],
+      habits: const [],
+      now: DateTime(2026, 12, 27, 10, 30),
+    );
+
+    final bands = result.timedEntries.whereType<RoutineBandEntry>().toList();
+    expect(bands.length, 2);
+    expect(bands[0].block.id, 'b1');
+    expect(bands[0].nestedTasks.map((t) => t.id), ['t1']);
+    expect(bands[1].block.id, 'b2');
+    expect(bands[1].nestedTasks.map((t) => t.id), ['t2']);
   });
 }

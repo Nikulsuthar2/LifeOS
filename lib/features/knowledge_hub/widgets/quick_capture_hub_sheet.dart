@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/models/knowledge_hub.dart';
 import '../../../core/theme/app_colors.dart';
@@ -45,13 +48,13 @@ class QuickCaptureHubSheet extends ConsumerStatefulWidget {
 class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
   final _titleController = TextEditingController();
   final _urlController = TextEditingController();
-  final _imageUrlController = TextEditingController();
   final _noteController = TextEditingController();
   final _progressController = TextEditingController();
   final _tagsController = TextEditingController();
 
   late HubMediaType _mediaType;
   late HubZone _zone;
+  String? _imagePath;
   String? _iconName;
   String? _topicCategory;
   bool _showAdvanced = false;
@@ -64,7 +67,7 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
     if (item != null) {
       _titleController.text = item.title;
       _urlController.text = item.url ?? '';
-      _imageUrlController.text = item.imageUrl ?? '';
+      _imagePath = item.imageUrl;
       _noteController.text = item.takeawayNote;
       _progressController.text = item.progress;
       _tagsController.text = item.tags.join(', ');
@@ -83,11 +86,48 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
   void dispose() {
     _titleController.dispose();
     _urlController.dispose();
-    _imageUrlController.dispose();
     _noteController.dispose();
     _progressController.dispose();
     _tagsController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickLocalImage() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+
+      try {
+        final docsDir = await getApplicationDocumentsDirectory();
+        final imagesDir = Directory('${docsDir.path}${Platform.pathSeparator}hub_images');
+        if (!await imagesDir.exists()) {
+          await imagesDir.create(recursive: true);
+        }
+        final ext = picked.path.contains('.') ? picked.path.split('.').last : 'jpg';
+        final destPath = '${imagesDir.path}${Platform.pathSeparator}${const Uuid().v4()}.$ext';
+        await File(picked.path).copy(destPath);
+        if (mounted) {
+          setState(() => _imagePath = destPath);
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() => _imagePath = picked.path);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Image picker requires a full app rebuild/restart after adding the plugin.'),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _save() async {
@@ -109,7 +149,7 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
           .toList();
 
       final urlText = _urlController.text.trim();
-      final imageText = _imageUrlController.text.trim();
+      final imageText = (_imagePath ?? '').trim();
       final item = widget.existingItem != null
           ? widget.existingItem!.copyWith(
               title: title,
@@ -366,23 +406,81 @@ class _QuickCaptureHubSheetState extends ConsumerState<QuickCaptureHubSheet> {
               ),
             ),
 
-            if (_mediaType == HubMediaType.book || _showAdvanced) ...[
-              const SizedBox(height: AppSpacing.sm),
-              TextField(
-                controller: _imageUrlController,
-                keyboardType: TextInputType.url,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                ),
-                decoration: InputDecoration(
-                  hintText: _mediaType == HubMediaType.book
-                      ? 'Book Cover Image URL (optional)'
-                      : 'Cover / Thumbnail Image URL (optional)',
-                  prefixIcon: const Icon(Icons.image_outlined, size: 18),
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated,
+                borderRadius: BorderRadius.circular(AppRadius.inner),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
                 ),
               ),
-            ],
+              child: Row(
+                children: [
+                  if (_imagePath != null && _imagePath!.isNotEmpty) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: _imagePath!.startsWith('http')
+                          ? Image.network(
+                              _imagePath!,
+                              width: 40,
+                              height: 48,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const Icon(Icons.broken_image_outlined, size: 22),
+                            )
+                          : Image.file(
+                              File(_imagePath!),
+                              width: 40,
+                              height: 48,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const Icon(Icons.broken_image_outlined, size: 22),
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                  ] else ...[
+                    Icon(
+                      Icons.image_outlined,
+                      size: 20,
+                      color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: Text(
+                      _imagePath != null && _imagePath!.isNotEmpty
+                          ? 'Image attached'
+                          : 'Add cover / local image (optional)',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _pickLocalImage,
+                    style: TextButton.styleFrom(
+                      minimumSize: Size.zero,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      _imagePath != null && _imagePath!.isNotEmpty ? 'Change' : 'Choose',
+                      style: TextStyle(fontWeight: FontWeight.w600, color: primary),
+                    ),
+                  ),
+                  if (_imagePath != null && _imagePath!.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Remove image',
+                      onPressed: () => setState(() => _imagePath = null),
+                    ),
+                ],
+              ),
+            ),
 
             // Optional Details toggle
             if (!_showAdvanced)

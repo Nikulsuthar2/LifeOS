@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../../../core/models/task.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/cosmic_widgets.dart';
-import '../../../core/widgets/empty_state.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/design_system.dart';
+import '../../settings/screens/settings_screen.dart';
 import '../providers/task_provider.dart';
 import '../widgets/task_calendar_view.dart';
 import '../widgets/task_card.dart';
@@ -13,11 +13,10 @@ import '../widgets/task_view_sheet.dart';
 import '../widgets/week_calendar_bar.dart';
 import 'create_task_screen.dart';
 
-/// Cosmic Midnight Indigo Tasks workspace for Life OS.
-/// - Styled WeekCalendarBar inside CosmicCard
-/// - Fixed Today's Progress summary card at the top
-/// - Non-chip CosmicSegmentedTabs for All / Pending / Completed
-/// - Manual button to expand/collapse WeekCalendarBar
+/// Tasks workspace styled with the unified shadcn/iOS design system:
+/// - Unified AppBar with iOS back button, search, calendar/inbox toggles, Settings, and 1px border
+/// - Date header & Week/Month toggle at top of page above the WeekCalendarBar
+/// - Native swipeable TabBar (All / Pending / Completed) with 1px bottom border
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
 
@@ -25,14 +24,30 @@ class TasksScreen extends ConsumerStatefulWidget {
   ConsumerState<TasksScreen> createState() => _TasksScreenState();
 }
 
-class _TasksScreenState extends ConsumerState<TasksScreen> {
+class _TasksScreenState extends ConsumerState<TasksScreen> with SingleTickerProviderStateMixin {
   final _searchController = TextEditingController();
+  late final TabController _tabController;
   bool _isSearching = false;
   String _searchQuery = '';
   bool _isCompletedExpanded = true;
 
+  static const _tabFilters = ['all', 'pending', 'completed'];
+
+  @override
+  void initState() {
+    super.initState();
+    final initialFilter = ref.read(taskFilterProvider);
+    final initialIdx = _tabFilters.indexOf(initialFilter);
+    _tabController = TabController(
+      length: _tabFilters.length,
+      vsync: this,
+      initialIndex: initialIdx >= 0 ? initialIdx : 0,
+    );
+  }
+
   @override
   void dispose() {
+    _tabController.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -55,51 +70,52 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
+    final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
     final selectedDate = ref.watch(selectedTaskDateProvider);
     final currentFilter = ref.watch(taskFilterProvider);
     final viewMode = ref.watch(taskViewModeProvider);
     final tasksAsync = ref.watch(tasksListProvider);
-    final metricsAsync = ref.watch(selectedDateTaskMetricsProvider);
     final isCalendarExpanded = ref.watch(weekCalendarExpandedProvider);
 
     final isInboxMode = currentFilter == 'inbox';
-    final totalCount = metricsAsync.value?['total'] ?? 0;
-    final doneCount = metricsAsync.value?['completed'] ?? 0;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: bg,
       appBar: AppBar(
-        titleSpacing: AppSpacing.lg,
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        backgroundColor: Colors.transparent,
         scrolledUnderElevation: 0,
+        titleSpacing: 4,
+        leading: Navigator.canPop(context)
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: textPrimary),
+                onPressed: () => Navigator.pop(context),
+              )
+            : null,
         title: _isSearching
             ? Row(
                 children: [
                   Expanded(
                     child: SizedBox(
-                      height: 40,
+                      height: 38,
                       child: TextField(
                         controller: _searchController,
                         autofocus: true,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                        ),
+                        style: AppTypography.body(color: textPrimary).copyWith(fontSize: 14),
                         decoration: InputDecoration(
                           isDense: true,
                           filled: true,
-                          fillColor: isDark ? AppColors.darkCardElevated : const Color(0xFFF0F0F4),
+                          fillColor: elevated,
                           hintText: 'Search tasks...',
-                          hintStyle: TextStyle(
-                            fontSize: 13.5,
-                            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                          ),
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
-                            size: 18,
-                            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                          ),
+                          hintStyle: AppTypography.caption(color: textMuted),
+                          prefixIcon: Icon(Icons.search_rounded, size: 18, color: textMuted),
                           suffixIcon: _searchController.text.isNotEmpty
                               ? IconButton(
                                   icon: const Icon(Icons.clear_rounded, size: 16),
@@ -109,13 +125,10 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                                   },
                                 )
                               : null,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            borderSide: BorderSide(
-                              color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                              width: 0.8,
-                            ),
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            borderSide: BorderSide(color: border),
                           ),
                         ),
                         onChanged: (val) => setState(() => _searchQuery = val.trim().toLowerCase()),
@@ -131,62 +144,55 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                         _searchController.clear();
                       });
                     },
-                    child: Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600, color: primary)),
+                    child: Text(
+                      'Cancel',
+                      style: AppTypography.caption(color: primary).copyWith(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 ],
               )
-            : Row(
-                children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: primary.withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.check_circle_rounded, size: 17, color: primary),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    isInboxMode ? 'Inbox' : 'Tasks',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ],
+            : Text(
+                isInboxMode ? 'Inbox' : 'Tasks',
+                style: AppTypography.title(color: textPrimary),
               ),
         actions: [
           if (!_isSearching) ...[
             IconButton(
-              icon: const Icon(Icons.search_rounded, size: 22),
+              icon: Icon(Icons.search_rounded, size: 21, color: textSecondary),
               tooltip: 'Search tasks',
               onPressed: () => setState(() => _isSearching = true),
             ),
             IconButton(
               icon: Icon(
                 viewMode == TaskViewMode.list
-                    ? Icons.calendar_month_rounded
+                    ? Icons.calendar_month_outlined
                     : Icons.format_list_bulleted_rounded,
-                size: 22,
-                color: viewMode == TaskViewMode.calendar ? primary : null,
+                size: 21,
+                color: viewMode == TaskViewMode.calendar ? primary : textSecondary,
               ),
               tooltip: viewMode == TaskViewMode.list ? 'Switch to Calendar View' : 'Switch to List View',
               onPressed: () => ref.read(taskViewModeProvider.notifier).toggle(),
             ),
             IconButton(
               icon: Icon(
-                isInboxMode ? Icons.today_rounded : Icons.inbox_rounded,
-                size: 22,
-                color: isInboxMode ? primary : null,
+                isInboxMode ? Icons.today_outlined : Icons.inbox_outlined,
+                size: 21,
+                color: isInboxMode ? primary : textSecondary,
               ),
               tooltip: isInboxMode ? 'View Calendar Days' : 'View Inbox',
               onPressed: () {
                 ref.read(taskFilterProvider.notifier).setFilter(isInboxMode ? 'all' : 'inbox');
               },
             ),
-            const SizedBox(width: 8),
+            IconButton(
+              icon: Icon(Icons.settings_outlined, size: 21, color: textSecondary),
+              tooltip: 'Settings',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsScreen()),
+              ),
+            ),
+            const SizedBox(width: 4),
           ],
         ],
       ),
@@ -195,151 +201,158 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Fixed Top Progress Card (Above WeekBar, always shows All done/total)
-                if (!isInboxMode && totalCount > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 4, AppSpacing.lg, 10),
-                    child: CosmicBannerCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      child: Row(
-                        children: [
-                          CosmicProgressRing(
-                            progress: totalCount > 0 ? doneCount / totalCount : 0.0,
-                            size: 50,
-                            strokeWidth: 5.5,
-                            gradientColors: const [Color(0xFF34D399), AppColors.cosmicIndigo],
-                            center: Text(
-                              '$doneCount/$totalCount',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "Today's Progress",
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  doneCount == totalCount
-                                      ? 'All tasks completed!'
-                                      : 'Keep going! ${totalCount - doneCount} remaining.',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                // 2. Styled Week / Month Calendar Bar inside CosmicCard
-                if (!isInboxMode)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 0),
-                    child: CosmicCard(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                      borderRadius: 18,
-                      child: const WeekCalendarBar(),
-                    ),
-                  ),
-
-                // 3. Day Header + Manual Expand/Collapse Button
+                // 1. Top Date Label (tappable to expand/collapse calendar) + inline Today & arrows
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 12, AppSpacing.lg, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          isInboxMode
-                              ? 'ALL INBOX TASKS'
-                              : _formatDayHeader(selectedDate).toUpperCase(),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                          ),
-                        ),
-                      ),
-                      if (!isInboxMode)
-                        InkWell(
-                          onTap: () => ref.read(weekCalendarExpandedProvider.notifier).toggle(),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: isDark ? AppColors.darkCardElevated : const Color(0xFFEAEAEE),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightBorder,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.md,
+                    AppSpacing.screenHorizontal,
+                    AppSpacing.sm,
+                  ),
+                  child: isInboxMode
+                      ? Text(
+                          'All Inbox Tasks',
+                          style: AppTypography.title(color: textPrimary).copyWith(fontSize: 16),
+                        )
+                      : Builder(
+                          builder: (context) {
+                            final now = DateTime.now();
+                            final today = DateTime(now.year, now.month, now.day);
+                            final isToday = selectedDate.year == today.year &&
+                                selectedDate.month == today.month &&
+                                selectedDate.day == today.day;
+
+                            return Row(
                               children: [
-                                Text(
-                                  isCalendarExpanded ? 'Week' : 'Month',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                Expanded(
+                                  child: InkWell(
+                                    key: const Key('tasks_calendar_toggle'),
+                                    onTap: () =>
+                                        ref.read(weekCalendarExpandedProvider.notifier).toggle(),
+                                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 2),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              _formatDayHeader(selectedDate),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: AppTypography.title(color: textPrimary)
+                                                  .copyWith(fontSize: 16),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            isCalendarExpanded
+                                                ? Icons.keyboard_arrow_up_rounded
+                                                : Icons.keyboard_arrow_down_rounded,
+                                            size: 20,
+                                            color: textSecondary,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(width: 3),
-                                Icon(
-                                  isCalendarExpanded
-                                      ? Icons.unfold_less_rounded
-                                      : Icons.unfold_more_rounded,
-                                  size: 14,
-                                  color: primary,
-                                ),
+                                if (!isToday)
+                                  GestureDetector(
+                                    onTap: () =>
+                                        ref.read(selectedTaskDateProvider.notifier).jumpToToday(),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: primary.withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                                        border: Border.all(
+                                          color: primary.withValues(alpha: 0.35),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Today',
+                                        style: AppTypography.caption(color: primary).copyWith(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (isCalendarExpanded) ...[
+                                  const SizedBox(width: 4),
+                                  IconButton(
+                                    icon: Icon(Icons.chevron_left, size: 20, color: textSecondary),
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    tooltip: 'Previous Month',
+                                    onPressed: () {
+                                      final prev = DateTime(
+                                        selectedDate.year,
+                                        selectedDate.month - 1,
+                                        1,
+                                      );
+                                      ref.read(selectedTaskDateProvider.notifier).setDate(prev);
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: Icon(Icons.chevron_right, size: 20, color: textSecondary),
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                    tooltip: 'Next Month',
+                                    onPressed: () {
+                                      final next = DateTime(
+                                        selectedDate.year,
+                                        selectedDate.month + 1,
+                                        1,
+                                      );
+                                      ref.read(selectedTaskDateProvider.notifier).setDate(next);
+                                    },
+                                  ),
+                                ],
                               ],
-                            ),
-                          ),
+                            );
+                          },
                         ),
+                ),
+
+                // 2. Calendar Bar aligned directly with page padding (no outer card)
+                if (!isInboxMode)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: AppSpacing.xs),
+                    child: WeekCalendarBar(
+                      padding: EdgeInsets.symmetric(horizontal: AppSpacing.screenHorizontal),
+                    ),
+                  ),
+
+                // 3. Native Swipeable TabBar (All / Pending / Completed) with 1px bottom border
+                if (!isInboxMode) ...[
+                  TabBar(
+                    controller: _tabController,
+                    dividerColor: Colors.transparent,
+                    indicatorColor: primary,
+                    indicatorWeight: 2,
+                    labelColor: textPrimary,
+                    unselectedLabelColor: textSecondary,
+                    labelStyle: AppTypography.caption(color: textPrimary).copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    unselectedLabelStyle: AppTypography.caption(color: textSecondary),
+                    tabs: const [
+                      Tab(height: 42, text: 'All'),
+                      Tab(height: 42, text: 'Pending'),
+                      Tab(height: 42, text: 'Completed'),
                     ],
                   ),
-                ),
+                  Container(height: 1, color: border),
+                ],
 
-                // 4. Non-Chip Segmented Tab Bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 10),
-                  child: CosmicSegmentedTabs<String>(
-                    items: const ['all', 'pending', 'completed'],
-                    selected: (currentFilter == 'all' || currentFilter == 'pending' || currentFilter == 'completed')
-                        ? currentFilter
-                        : 'all',
-                    labelBuilder: (val) {
-                      switch (val) {
-                        case 'pending':
-                          return 'Pending';
-                        case 'completed':
-                          return 'Completed';
-                        default:
-                          return 'All';
-                      }
-                    },
-                    onSelected: (val) => ref.read(taskFilterProvider.notifier).setFilter(val),
-                  ),
-                ),
-
-                // 5. Task List
+                // 4. Task List / TabBarView
                 Expanded(
                   child: tasksAsync.when(
                     loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
@@ -351,50 +364,32 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             t.description.toLowerCase().contains(_searchQuery);
                       }).toList();
 
-                      if (filtered.isEmpty) {
-                        return SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 100),
-                          child: SizedBox(
-                            height: 340,
-                            child: EmptyState(
-                              icon: isInboxMode ? Icons.inbox_rounded : Icons.calendar_today_rounded,
-                              title: isInboxMode ? 'Inbox is empty' : 'No tasks for this day',
-                              message: isInboxMode
-                                  ? 'Capture unscheduled thoughts, ideas, or action items.'
-                                  : 'Plan ahead or take a well-deserved break.',
-                              buttonText: 'Add Task',
-                              onButtonPressed: () => CreateTaskScreen.open(
-                                context,
-                                initialDate: isInboxMode ? null : selectedDate,
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-
-                      final pendingTasks = filtered.where((t) => !t.isCompleted).toList();
+                      final pendingTasks = filtered.where((t) => !t.isCompleted).toList()
+                        ..sort((a, b) {
+                          if (a.isAllDay != b.isAllDay) return a.isAllDay ? -1 : 1;
+                          if (a.scheduledTime != null && b.scheduledTime != null) {
+                            return a.scheduledTime!.compareTo(b.scheduledTime!);
+                          }
+                          if (a.scheduledTime != null) return -1;
+                          if (b.scheduledTime != null) return 1;
+                          return 0;
+                        });
                       final completedTasks = filtered.where((t) => t.isCompleted).toList();
 
-                      pendingTasks.sort((a, b) {
-                        if (a.isAllDay != b.isAllDay) return a.isAllDay ? -1 : 1;
-                        if (a.scheduledTime != null && b.scheduledTime != null) {
-                          return a.scheduledTime!.compareTo(b.scheduledTime!);
+                      if (isInboxMode) {
+                        if (filtered.isEmpty) {
+                          return _buildEmptyState(context, isInboxMode: true, selectedDate: selectedDate);
                         }
-                        if (a.scheduledTime != null) return -1;
-                        if (b.scheduledTime != null) return 1;
-                        return 0;
-                      });
-
-                      return ListView(
-                        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, 104),
-                        children: [
-                          if (currentFilter == 'pending') ...[
-                            _buildTaskList(pendingTasks, 'No pending tasks', isDark),
-                          ] else if (currentFilter == 'completed') ...[
-                            _buildTaskList(completedTasks, 'No completed tasks', isDark),
-                          ] else ...[
+                        return ListView(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.screenHorizontal,
+                            AppSpacing.md,
+                            AppSpacing.screenHorizontal,
+                            104,
+                          ),
+                          children: [
                             if (pendingTasks.isNotEmpty) ...[
-                              _buildSectionLabel('PENDING (${pendingTasks.length})', isDark),
+                              _buildSectionLabel('PENDING (${pendingTasks.length})', textMuted),
                               ...pendingTasks.map(
                                 (task) => TaskCard(
                                   task: task,
@@ -404,43 +399,135 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                             ],
                             if (completedTasks.isNotEmpty) ...[
                               const SizedBox(height: AppSpacing.sm),
-                              InkWell(
-                                onTap: () => setState(() => _isCompletedExpanded = !_isCompletedExpanded),
-                                borderRadius: BorderRadius.circular(AppRadius.sm),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  child: Row(
-                                    children: [
-                                      Text(
-                                        'COMPLETED (${completedTasks.length})',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.8,
-                                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Icon(
-                                        _isCompletedExpanded
-                                            ? Icons.keyboard_arrow_up_rounded
-                                            : Icons.keyboard_arrow_down_rounded,
-                                        size: 18,
-                                        color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                                      ),
-                                    ],
-                                  ),
+                              _buildSectionLabel('COMPLETED (${completedTasks.length})', textMuted),
+                              ...completedTasks.map(
+                                (task) => TaskCard(
+                                  task: task,
+                                  onTap: () => TaskViewSheet.show(context, task),
                                 ),
                               ),
-                              if (_isCompletedExpanded)
-                                ...completedTasks.map(
-                                  (task) => TaskCard(
-                                    task: task,
-                                    onTap: () => TaskViewSheet.show(context, task),
-                                  ),
-                                ),
                             ],
                           ],
+                        );
+                      }
+
+                      return TabBarView(
+                        controller: _tabController,
+                        children: [
+                          // All Tab
+                          filtered.isEmpty
+                              ? _buildEmptyState(context, isInboxMode: false, selectedDate: selectedDate)
+                              : ListView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.screenHorizontal,
+                                    AppSpacing.md,
+                                    AppSpacing.screenHorizontal,
+                                    104,
+                                  ),
+                                  children: [
+                                    if (pendingTasks.isNotEmpty) ...[
+                                      _buildSectionLabel('PENDING (${pendingTasks.length})', textMuted),
+                                      ...pendingTasks.map(
+                                        (task) => TaskCard(
+                                          task: task,
+                                          onTap: () => TaskViewSheet.show(context, task),
+                                        ),
+                                      ),
+                                    ],
+                                    if (completedTasks.isNotEmpty) ...[
+                                      const SizedBox(height: AppSpacing.sm),
+                                      InkWell(
+                                        onTap: () => setState(
+                                          () => _isCompletedExpanded = !_isCompletedExpanded,
+                                        ),
+                                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 8),
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                'COMPLETED (${completedTasks.length})',
+                                                style: AppTypography.caption(color: textMuted).copyWith(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 0.8,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Icon(
+                                                _isCompletedExpanded
+                                                    ? Icons.keyboard_arrow_up_rounded
+                                                    : Icons.keyboard_arrow_down_rounded,
+                                                size: 18,
+                                                color: textMuted,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      if (_isCompletedExpanded)
+                                        ...completedTasks.map(
+                                          (task) => TaskCard(
+                                            task: task,
+                                            onTap: () => TaskViewSheet.show(context, task),
+                                          ),
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                          // Pending Tab
+                          pendingTasks.isEmpty
+                              ? _buildEmptyState(context, isInboxMode: false, selectedDate: selectedDate)
+                              : ListView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.screenHorizontal,
+                                    AppSpacing.md,
+                                    AppSpacing.screenHorizontal,
+                                    104,
+                                  ),
+                                  children: pendingTasks
+                                      .map(
+                                        (task) => TaskCard(
+                                          task: task,
+                                          onTap: () => TaskViewSheet.show(context, task),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
+                          // Completed Tab
+                          completedTasks.isEmpty
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(AppSpacing.screenHorizontal),
+                                    child: AppCard(
+                                      child: AppEmptyState(
+                                        icon: Icons.check_circle_outline_rounded,
+                                        message: 'No completed tasks for this day yet.',
+                                        actionLabel: 'Add Task',
+                                        onAction: () => CreateTaskScreen.open(
+                                          context,
+                                          initialDate: selectedDate,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : ListView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.screenHorizontal,
+                                    AppSpacing.md,
+                                    AppSpacing.screenHorizontal,
+                                    104,
+                                  ),
+                                  children: completedTasks
+                                      .map(
+                                        (task) => TaskCard(
+                                          task: task,
+                                          onTap: () => TaskViewSheet.show(context, task),
+                                        ),
+                                      )
+                                      .toList(),
+                                ),
                         ],
                       );
                     },
@@ -451,45 +538,45 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     );
   }
 
-  Widget _buildSectionLabel(String label, bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm, top: 4),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+  Widget _buildEmptyState(
+    BuildContext context, {
+    required bool isInboxMode,
+    required DateTime selectedDate,
+  }) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenHorizontal,
+        AppSpacing.md,
+        AppSpacing.screenHorizontal,
+        100,
+      ),
+      child: AppCard(
+        child: AppEmptyState(
+          icon: isInboxMode ? Icons.inbox_rounded : Icons.calendar_today_rounded,
+          message: isInboxMode
+              ? 'Inbox is empty. Capture unscheduled thoughts or action items.'
+              : 'No tasks for this day. Plan ahead or take a breather.',
+          actionLabel: 'Add Task',
+          onAction: () => CreateTaskScreen.open(
+            context,
+            initialDate: isInboxMode ? null : selectedDate,
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTaskList(List<TaskItem> tasks, String emptyText, bool isDark) {
-    if (tasks.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 24),
-        child: Center(
-          child: Text(
-            emptyText,
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-            ),
-          ),
+  Widget _buildSectionLabel(String label, Color textMuted) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm, top: 4),
+      child: Text(
+        label,
+        style: AppTypography.caption(color: textMuted).copyWith(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
         ),
-      );
-    }
-    return Column(
-      children: tasks
-          .map(
-            (task) => TaskCard(
-              task: task,
-              onTap: () => TaskViewSheet.show(context, task),
-            ),
-          )
-          .toList(),
+      ),
     );
   }
 }

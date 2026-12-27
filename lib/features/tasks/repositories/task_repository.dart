@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/models/task.dart';
+import '../../gamification/repositories/gamification_repository.dart';
 import '../models/recurrence_engine.dart';
 
 class TaskRepository {
@@ -253,6 +254,22 @@ class TaskRepository {
     final completedAt = isCompleted ? DateTime.now().toIso8601String() : null;
     final actualId = taskId.contains('_occ_') ? taskId.split('_occ_').first : taskId;
 
+    String? taskTitle;
+    String? prevStatus;
+    if (isCompleted) {
+      final existing = await db.query(
+        'tasks',
+        columns: ['title', 'status'],
+        where: 'id = ?',
+        whereArgs: [actualId],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) {
+        taskTitle = existing.first['title'] as String?;
+        prevStatus = existing.first['status'] as String?;
+      }
+    }
+
     await db.update(
       'tasks',
       {
@@ -263,6 +280,14 @@ class TaskRepository {
       where: 'id = ?',
       whereArgs: [actualId],
     );
+
+    if (isCompleted && prevStatus != TaskStatus.completed.toDbString()) {
+      await GamificationRepository().awardXp(
+        15,
+        'tasks',
+        taskTitle != null && taskTitle.isNotEmpty ? 'Completed: $taskTitle' : 'Completed task',
+      );
+    }
   }
 
   Future<void> toggleSubtaskCompletion(String subtaskId, bool isCompleted) async {

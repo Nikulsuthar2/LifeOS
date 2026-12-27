@@ -3,14 +3,25 @@ import '../../../core/models/task.dart';
 import '../../../core/utils/time_utils.dart';
 import '../../track/habits/repositories/habit_repository.dart';
 
-/// Parses "HH:mm" into minutes since midnight (0..1439). Returns null if invalid.
+/// Parses "HH:mm" (24h) or "h:mm AM/PM" into minutes since midnight (0..1439). Returns null if invalid.
 int? parseMinutesOfDay(String? hhmm) {
   if (hhmm == null || hhmm.trim().isEmpty) return null;
-  final parts = hhmm.trim().split(':');
+  final raw = hhmm.trim().toUpperCase();
+  final isPm = raw.endsWith('PM');
+  final isAm = raw.endsWith('AM');
+  final cleaned = raw.replaceAll(RegExp(r'\s*(AM|PM)$'), '').trim();
+  final parts = cleaned.split(':');
   if (parts.length < 2) return null;
-  final h = int.tryParse(parts[0]);
-  final m = int.tryParse(parts[1]);
-  if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  var h = int.tryParse(parts[0].trim());
+  final m = int.tryParse(parts[1].trim());
+  if (h == null || m == null || m < 0 || m > 59) return null;
+  if (isPm || isAm) {
+    if (h < 1 || h > 12) return null;
+    if (isAm && h == 12) h = 0;
+    if (isPm && h != 12) h += 12;
+  } else if (h < 0 || h > 23) {
+    return null;
+  }
   return h * 60 + m;
 }
 
@@ -98,7 +109,10 @@ TodayTimelineResult buildTodayTimeline({
   final claimedTaskIds = <String>{};
   final timedEntries = <TodayTimelineEntry>[];
 
-  for (final block in routineBlocks) {
+  final sortedBlocks = [...routineBlocks]
+    ..sort((a, b) => (parseMinutesOfDay(a.startTime) ?? 0).compareTo(parseMinutesOfDay(b.startTime) ?? 0));
+
+  for (final block in sortedBlocks) {
     final startMin = parseMinutesOfDay(block.startTime) ?? 0;
     var endMin = parseMinutesOfDay(block.endTime) ?? (startMin + 60);
     if (endMin <= startMin) {
@@ -149,7 +163,7 @@ TodayTimelineResult buildTodayTimeline({
     }
   }
   if (nextUpLabel == null) {
-    for (final block in routineBlocks) {
+    for (final block in sortedBlocks) {
       final bMin = parseMinutesOfDay(block.startTime) ?? 0;
       if (bMin > currentMinutes) {
         nextUpLabel = '${TimeUtils.formatTo12Hour(block.startTime)} · ${block.title}';

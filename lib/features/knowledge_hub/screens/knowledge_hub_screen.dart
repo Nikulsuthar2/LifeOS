@@ -80,6 +80,31 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
       drawer: const AppModulesDrawer(),
       appBar: MainTabAppBar(
         title: 'Hub',
+        showBottomBorder: true,
+        bottom: _showArchive
+            ? null
+            : TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                dividerColor: Colors.transparent,
+                indicatorColor: primary,
+                indicatorWeight: 2,
+                labelColor: textPrimary,
+                unselectedLabelColor: textSecondary,
+                labelStyle: AppTypography.caption(color: textPrimary).copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+                unselectedLabelStyle: AppTypography.caption(color: textSecondary),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                tabs: [
+                  Tab(height: 44, text: inboxCount > 0 ? '00 Inbox ($inboxCount)' : '00 Inbox'),
+                  Tab(height: 44, text: '01 Active ($activeCount)'),
+                  Tab(height: 44, text: waitingCount > 0 ? '02 Waiting ($waitingCount)' : '02 Waiting'),
+                  const Tab(height: 44, text: '03 Vault'),
+                  const Tab(height: 44, text: 'Notes & Journal'),
+                ],
+              ),
         actions: [
           IconButton(
             key: const Key('hub_archive_filter_btn'),
@@ -142,47 +167,7 @@ class _KnowledgeHubScreenState extends ConsumerState<KnowledgeHubScreen>
             ),
             const Expanded(child: ArchiveZoneView()),
           ] else ...[
-            // 2. 4-Zone + Notes & Journal Segmented Control
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: AppSpacing.screenHorizontal),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated,
-                borderRadius: BorderRadius.circular(AppRadius.inner),
-                border: Border.all(
-                  color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                ),
-              ),
-              child: TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : AppColors.lightSurface,
-                  borderRadius: BorderRadius.circular(AppRadius.inner - 2),
-                  border: Border.all(
-                    color: isDark ? AppColors.darkBorder : AppColors.lightBorder,
-                  ),
-                ),
-                labelColor: textPrimary,
-                unselectedLabelColor: textSecondary,
-                labelStyle: AppTypography.caption(color: textPrimary).copyWith(fontWeight: FontWeight.w600),
-                unselectedLabelStyle: AppTypography.caption(color: textSecondary),
-                padding: const EdgeInsets.all(4),
-                tabs: [
-                  Tab(text: inboxCount > 0 ? '00 Inbox ($inboxCount)' : '00 Inbox'),
-                  Tab(text: '01 Active ($activeCount)'),
-                  Tab(text: waitingCount > 0 ? '02 Waiting ($waitingCount)' : '02 Waiting'),
-                  const Tab(text: '03 Vault'),
-                  const Tab(text: 'Notes & Journal'),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 6),
-
-            // 3. Zone & Notes/Journal Views
+            // 2. Zone & Notes/Journal Views (TabBar is attached to AppBar above)
             Expanded(
               child: TabBarView(
                 controller: _tabController,

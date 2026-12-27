@@ -42,7 +42,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
 
     final hierarchyAsync = ref.watch(planHierarchyProvider);
-    final selectedSkillTag = ref.watch(selectedPlanSkillTagProvider);
 
     return Scaffold(
       backgroundColor: bg,
@@ -90,9 +89,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final data = hierarchyAsync.requireValue;
-          final filteredNodes = selectedSkillTag == null
-              ? data.goalNodes
-              : data.goalNodes.where((n) => n.allSkillTags.contains(selectedSkillTag)).toList();
+          final filteredNodes = data.goalNodes;
 
           final totalProjects = data.allProjects.length;
           final totalRoadmaps = data.allRoadmaps.length;
@@ -150,29 +147,6 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   ),
                 ),
 
-                // 2. Skill Filter Strip
-                if (data.skillTags.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  AppFilterChipRow(
-                    children: [
-                      AppFilterChip(
-                        key: const Key('plan_skill_all'),
-                        label: 'All Skills',
-                        selected: selectedSkillTag == null,
-                        onTap: () => ref.read(selectedPlanSkillTagProvider.notifier).setTag(null),
-                      ),
-                      ...data.skillTags.map(
-                        (tag) => AppFilterChip(
-                          key: Key('plan_skill_$tag'),
-                          label: tag,
-                          selected: selectedSkillTag == tag,
-                          onTap: () => ref.read(selectedPlanSkillTagProvider.notifier).setTag(tag),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-
                 const SizedBox(height: AppSpacing.lg),
                 SectionHeader(
                   title: 'Goals',
@@ -216,36 +190,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // Goal Header Metadata Row
+                            // Title-first Goal Header
                             Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: elevated,
-                                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                                    border: Border.all(color: border),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.flag_outlined, size: 12, color: primary),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        goal.category,
-                                        style: AppTypography.caption(color: textSecondary),
-                                      ),
-                                    ],
+                                Icon(Icons.flag_outlined, size: 17, color: primary),
+                                const SizedBox(width: AppSpacing.sm),
+                                Expanded(
+                                  child: Text(
+                                    goal.title,
+                                    style: AppTypography.title(color: textPrimary),
                                   ),
                                 ),
-                                if (goal.targetDate != null) ...[
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    DateFormat('MMM d, yyyy').format(goal.targetDate!),
-                                    style: AppTypography.caption(color: textMuted),
-                                  ),
-                                ],
-                                const Spacer(),
+                                const SizedBox(width: AppSpacing.sm),
                                 Builder(
                                   builder: (context) {
                                     final isGoalComplete =
@@ -271,7 +228,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                                     );
                                   },
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 4),
                                 Icon(
                                   isExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                                   size: 20,
@@ -279,17 +236,54 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: AppSpacing.sm),
-
-                            // Goal Title
-                            Text(goal.title, style: AppTypography.title(color: textPrimary)),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: elevated,
+                                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                                    border: Border.all(color: border),
+                                  ),
+                                  child: Text(
+                                    goal.category,
+                                    style: AppTypography.caption(color: textSecondary).copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                if (goal.targetDate != null)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.calendar_today_outlined,
+                                        size: 12,
+                                        color: textMuted,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        DateFormat('MMM d, yyyy').format(goal.targetDate!),
+                                        style: AppTypography.caption(color: textSecondary).copyWith(
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
                             if (goal.description.isNotEmpty) ...[
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 8),
                               Text(
                                 goal.description,
                                 maxLines: isExpanded ? 3 : 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: AppTypography.caption(color: textSecondary),
+                                style: AppTypography.caption(color: textMuted),
                               ),
                             ],
 
@@ -529,7 +523,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   }),
 
                 // 3. Projects Section (Expandable + Opens ProjectDetailScreen)
-                if (data.allProjects.isNotEmpty && selectedSkillTag == null) ...[
+                if (data.allProjects.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
                   SectionHeader(
                     title: 'Projects',
@@ -649,8 +643,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                                     ),
                                 const SizedBox(height: AppSpacing.sm),
                               ],
-                              Align(
-                                alignment: Alignment.centerRight,
+                              SizedBox(
+                                width: double.infinity,
                                 child: OutlinedButton.icon(
                                   onPressed: () => Navigator.push(
                                     context,
@@ -671,7 +665,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                 ],
 
                 // 4. All Learning Roadmaps (Circular Progress + 1/2 Stat)
-                if (data.allRoadmaps.isNotEmpty && selectedSkillTag == null) ...[
+                if (data.allRoadmaps.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.md),
                   SectionHeader(
                     title: 'Roadmaps',

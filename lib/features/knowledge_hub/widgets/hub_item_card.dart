@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/models/knowledge_hub.dart';
@@ -43,22 +44,21 @@ class HubItemCard extends StatelessWidget {
               if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
-                    item.imageUrl!,
-                    width: 40,
-                    height: 52,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      width: 40,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        color: elevated,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: border),
-                      ),
-                      child: Icon(item.resolvedIcon, size: 18, color: textSecondary),
-                    ),
-                  ),
+                  child: item.imageUrl!.startsWith('http')
+                      ? Image.network(
+                          item.imageUrl!,
+                          width: 44,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _fallbackThumb(elevated, border, textSecondary),
+                        )
+                      : Image.file(
+                          File(item.imageUrl!),
+                          width: 44,
+                          height: 56,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _fallbackThumb(elevated, border, textSecondary),
+                        ),
                 )
               else
                 Container(
@@ -308,6 +308,19 @@ class HubItemCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _fallbackThumb(Color elevated, Color border, Color textSecondary) {
+    return Container(
+      width: 44,
+      height: 56,
+      decoration: BoxDecoration(
+        color: elevated,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border),
+      ),
+      child: Icon(item.resolvedIcon, size: 18, color: textSecondary),
     );
   }
 }

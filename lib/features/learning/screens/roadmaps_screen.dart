@@ -40,91 +40,148 @@ class _RoadmapsScreenState extends ConsumerState<RoadmapsScreen> {
       _category = 'Tech';
     }
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (context, setDialogState) {
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+          final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+          final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+          final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
           final primary = Theme.of(context).colorScheme.primary;
           final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
               ? const Color(0xFF141416)
               : Colors.white;
 
-          return AlertDialog(
-            title: Text(roadmap == null ? 'Create Learning Roadmap' : 'Edit Learning Roadmap'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: _titleController,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Full-Stack Web Development',
-                    labelText: 'Roadmap Title',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _descController,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Master frontend, backend & databases',
-                    labelText: 'Description',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: const [
-                    DropdownMenuItem(value: 'Tech', child: Text('Tech & Software')),
-                    DropdownMenuItem(value: 'AI/ML', child: Text('AI & Machine Learning')),
-                    DropdownMenuItem(value: 'Design', child: Text('Design & UI/UX')),
-                    DropdownMenuItem(value: 'Business', child: Text('Business & Systems')),
-                    DropdownMenuItem(value: 'Language', child: Text('Language & Writing')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setDialogState(() => _category = val);
-                  },
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: primary, foregroundColor: onPrimary),
-                onPressed: () async {
-                  final title = _titleController.text.trim();
-                  if (title.isEmpty) return;
-
-                  final repo = ref.read(roadmapRepositoryProvider);
-                  if (roadmap == null) {
-                    final newRoadmap = Roadmap(
-                      id: const Uuid().v4(),
-                      title: title,
-                      description: _descController.text.trim(),
-                      category: _category,
-                      color: 0xFF6366F1,
-                      status: 'active',
-                    );
-                    await repo.insertRoadmap(newRoadmap);
-                  } else {
-                    await repo.updateRoadmap(
-                      roadmap.copyWith(
-                        title: title,
-                        description: _descController.text.trim(),
-                        category: _category,
-                      ),
-                    );
-                  }
-
-                  _titleController.clear();
-                  _descController.clear();
-                  ref.invalidate(roadmapsListProvider);
-                  ref.invalidate(activeRoadmapSpotlightProvider);
-                  if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-                },
-                child: Text(roadmap == null ? 'Create Roadmap' : 'Save Changes'),
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+            child: Container(
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+                border: Border(top: BorderSide(color: border)),
               ),
-            ],
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.xl,
+                AppSpacing.xl,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: border,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Icon(Icons.route_outlined, size: 20, color: AppCategory.learning.color),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          roadmap == null ? 'Create Learning Roadmap' : 'Edit Learning Roadmap',
+                          style: AppTypography.title(color: textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        icon: Icon(Icons.close, size: 20, color: textMuted),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  TextField(
+                    controller: _titleController,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(
+                      hintText: 'e.g. Full-Stack Web Development',
+                      labelText: 'Roadmap Title',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: _descController,
+                    textCapitalization: TextCapitalization.sentences,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      hintText: 'e.g. Master frontend, backend & databases',
+                      labelText: 'Description',
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<String>(
+                    initialValue: _category,
+                    decoration: const InputDecoration(labelText: 'Category'),
+                    items: const [
+                      DropdownMenuItem(value: 'Tech', child: Text('Tech & Software')),
+                      DropdownMenuItem(value: 'AI/ML', child: Text('AI & Machine Learning')),
+                      DropdownMenuItem(value: 'Design', child: Text('Design & UI/UX')),
+                      DropdownMenuItem(value: 'Business', child: Text('Business & Systems')),
+                      DropdownMenuItem(value: 'Language', child: Text('Language & Writing')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) setSheetState(() => _category = val);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: onPrimary,
+                      ),
+                      onPressed: () async {
+                        final title = _titleController.text.trim();
+                        if (title.isEmpty) return;
+
+                        final repo = ref.read(roadmapRepositoryProvider);
+                        if (roadmap == null) {
+                          final newRoadmap = Roadmap(
+                            id: const Uuid().v4(),
+                            title: title,
+                            description: _descController.text.trim(),
+                            category: _category,
+                            color: 0xFF6366F1,
+                            status: 'active',
+                          );
+                          await repo.insertRoadmap(newRoadmap);
+                        } else {
+                          await repo.updateRoadmap(
+                            roadmap.copyWith(
+                              title: title,
+                              description: _descController.text.trim(),
+                              category: _category,
+                            ),
+                          );
+                        }
+
+                        _titleController.clear();
+                        _descController.clear();
+                        ref.invalidate(roadmapsListProvider);
+                        ref.invalidate(activeRoadmapSpotlightProvider);
+                        if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                      },
+                      child: Text(roadmap == null ? 'Create Roadmap' : 'Save Changes'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),

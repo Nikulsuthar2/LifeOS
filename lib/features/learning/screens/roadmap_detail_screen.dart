@@ -42,67 +42,125 @@ class _RoadmapDetailScreenState extends ConsumerState<RoadmapDetailScreen> {
     const categories = ['Tech', 'AI/ML', 'Design', 'Business', 'Language'];
     if (!categories.contains(category)) category = 'Tech';
 
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = Theme.of(ctx).brightness == Brightness.dark;
+          final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+          final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+          final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+          final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
           final primary = Theme.of(ctx).colorScheme.primary;
           final onPrimary = ThemeData.estimateBrightnessForColor(primary) == Brightness.light
               ? const Color(0xFF141416)
               : Colors.white;
-          return AlertDialog(
-            title: const Text('Edit Roadmap'),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: titleCtrl,
-                  autofocus: true,
-                  decoration: const InputDecoration(labelText: 'Roadmap Title'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
-                  items: const [
-                    DropdownMenuItem(value: 'Tech', child: Text('Tech & Software')),
-                    DropdownMenuItem(value: 'AI/ML', child: Text('AI & Machine Learning')),
-                    DropdownMenuItem(value: 'Design', child: Text('Design & UI/UX')),
-                    DropdownMenuItem(value: 'Business', child: Text('Business & Systems')),
-                    DropdownMenuItem(value: 'Language', child: Text('Language & Writing')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setDialogState(() => category = val);
-                  },
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogCtx), child: const Text('Cancel')),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: primary, foregroundColor: onPrimary),
-                onPressed: () async {
-                  final title = titleCtrl.text.trim();
-                  if (title.isEmpty) return;
-                  await ref.read(roadmapRepositoryProvider).updateRoadmap(
-                        roadmap.copyWith(
-                          title: title,
-                          description: descCtrl.text.trim(),
-                          category: category,
-                        ),
-                      );
-                  ref.invalidate(roadmapsListProvider);
-                  ref.invalidate(activeRoadmapSpotlightProvider);
-                  if (dialogCtx.mounted) Navigator.pop(dialogCtx);
-                },
-                child: const Text('Save'),
+
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+            child: Container(
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+                border: Border(top: BorderSide(color: border)),
               ),
-            ],
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xl,
+                AppSpacing.md,
+                AppSpacing.xl,
+                AppSpacing.xl,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: border,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  Row(
+                    children: [
+                      Icon(Icons.route_outlined, size: 20, color: AppCategory.learning.color),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          'Edit Roadmap',
+                          style: AppTypography.title(color: textPrimary),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(sheetCtx),
+                        icon: Icon(Icons.close, size: 20, color: textMuted),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  TextField(
+                    controller: titleCtrl,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(labelText: 'Roadmap Title'),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: descCtrl,
+                    textCapitalization: TextCapitalization.sentences,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'Description'),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<String>(
+                    initialValue: category,
+                    decoration: const InputDecoration(labelText: 'Category'),
+                    items: const [
+                      DropdownMenuItem(value: 'Tech', child: Text('Tech & Software')),
+                      DropdownMenuItem(value: 'AI/ML', child: Text('AI & Machine Learning')),
+                      DropdownMenuItem(value: 'Design', child: Text('Design & UI/UX')),
+                      DropdownMenuItem(value: 'Business', child: Text('Business & Systems')),
+                      DropdownMenuItem(value: 'Language', child: Text('Language & Writing')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) setSheetState(() => category = val);
+                    },
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: primary,
+                        foregroundColor: onPrimary,
+                      ),
+                      onPressed: () async {
+                        final title = titleCtrl.text.trim();
+                        if (title.isEmpty) return;
+                        await ref.read(roadmapRepositoryProvider).updateRoadmap(
+                              roadmap.copyWith(
+                                title: title,
+                                description: descCtrl.text.trim(),
+                                category: category,
+                              ),
+                            );
+                        ref.invalidate(roadmapsListProvider);
+                        ref.invalidate(activeRoadmapSpotlightProvider);
+                        if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                      },
+                      child: const Text('Save Changes'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         },
       ),
@@ -449,7 +507,9 @@ class _RoadmapDetailScreenState extends ConsumerState<RoadmapDetailScreen> {
                 ),
                 const SizedBox(height: 12),
 
-                ...roadmap.stages.map((stage) {
+                ...roadmap.stages.asMap().entries.map((stageEntry) {
+                  final stageIdx = stageEntry.key;
+                  final stage = stageEntry.value;
                   final isStageComplete = stage.topics.isNotEmpty &&
                       stage.topics.every((t) => t.status == TopicStatus.completed);
 
@@ -503,17 +563,37 @@ class _RoadmapDetailScreenState extends ConsumerState<RoadmapDetailScreen> {
                               icon: const Icon(Icons.more_vert_rounded, size: 18),
                               padding: EdgeInsets.zero,
                               onSelected: (val) async {
-                                if (val == 'edit') {
+                                final repo = ref.read(roadmapRepositoryProvider);
+                                if (val == 'move_up' && stageIdx > 0) {
+                                  final ids = roadmap.stages.map((s) => s.id).toList();
+                                  final id = ids.removeAt(stageIdx);
+                                  ids.insert(stageIdx - 1, id);
+                                  await repo.reorderStages(ids);
+                                  ref.invalidate(roadmapsListProvider);
+                                  ref.invalidate(activeRoadmapSpotlightProvider);
+                                } else if (val == 'move_down' &&
+                                    stageIdx < roadmap.stages.length - 1) {
+                                  final ids = roadmap.stages.map((s) => s.id).toList();
+                                  final id = ids.removeAt(stageIdx);
+                                  ids.insert(stageIdx + 1, id);
+                                  await repo.reorderStages(ids);
+                                  ref.invalidate(roadmapsListProvider);
+                                  ref.invalidate(activeRoadmapSpotlightProvider);
+                                } else if (val == 'edit') {
                                   _showAddStageDialog(roadmap.id, roadmap.stages.length, stage: stage);
                                 } else if (val == 'delete') {
-                                  await ref.read(roadmapRepositoryProvider).deleteStage(stage.id);
+                                  await repo.deleteStage(stage.id);
                                   ref.invalidate(roadmapsListProvider);
                                   ref.invalidate(activeRoadmapSpotlightProvider);
                                 }
                               },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(value: 'edit', child: Text('Rename / Edit Stage')),
-                                PopupMenuItem(
+                              itemBuilder: (_) => [
+                                if (stageIdx > 0)
+                                  const PopupMenuItem(value: 'move_up', child: Text('Move Up')),
+                                if (stageIdx < roadmap.stages.length - 1)
+                                  const PopupMenuItem(value: 'move_down', child: Text('Move Down')),
+                                const PopupMenuItem(value: 'edit', child: Text('Rename / Edit Stage')),
+                                const PopupMenuItem(
                                   value: 'delete',
                                   child: Text('Delete Stage', style: TextStyle(color: AppColors.softDanger)),
                                 ),
@@ -532,8 +612,12 @@ class _RoadmapDetailScreenState extends ConsumerState<RoadmapDetailScreen> {
                             : null,
                         children: [
                           const Divider(height: 1),
-                          ...stage.topics.map((topic) {
+                          ...stage.topics.asMap().entries.map((topicEntry) {
+                            final topicIdx = topicEntry.key;
+                            final topic = topicEntry.value;
                             final statusColor = _getStatusColor(topic.status);
+                            final isTopicDone = topic.status == TopicStatus.completed;
+
                             return ListTile(
                               contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               onTap: () {
@@ -547,31 +631,47 @@ class _RoadmapDetailScreenState extends ConsumerState<RoadmapDetailScreen> {
                                   ),
                                 );
                               },
-                              leading: Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: topic.status == TopicStatus.completed
-                                      ? AppColors.success
-                                      : (isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated),
-                                  border: Border.all(
-                                    color: topic.status == TopicStatus.completed
+                              leading: GestureDetector(
+                                onTap: () async {
+                                  final nextStatus = isTopicDone
+                                      ? TopicStatus.inProgress
+                                      : TopicStatus.completed;
+                                  await ref
+                                      .read(roadmapRepositoryProvider)
+                                      .updateTopicStatus(topic.id, nextStatus);
+                                  ref.invalidate(roadmapsListProvider);
+                                  ref.invalidate(activeRoadmapSpotlightProvider);
+                                },
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: isTopicDone
                                         ? AppColors.success
-                                        : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                                        : (isDark
+                                            ? AppColors.darkCardElevated
+                                            : AppColors.lightCardElevated),
+                                    border: Border.all(
+                                      color: isTopicDone
+                                          ? AppColors.success
+                                          : (isDark ? AppColors.darkBorder : AppColors.lightBorder),
+                                    ),
                                   ),
-                                ),
-                                child: Center(
-                                  child: topic.status == TopicStatus.completed
-                                      ? const Icon(Icons.check, size: 16, color: Colors.white)
-                                      : Text(
-                                          '${topic.position + 1}',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary,
+                                  child: Center(
+                                    child: isTopicDone
+                                        ? const Icon(Icons.check, size: 16, color: Colors.white)
+                                        : Text(
+                                            '${topic.position + 1}',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: isDark
+                                                  ? AppColors.darkTextSecondary
+                                                  : AppColors.lightTextSecondary,
+                                            ),
                                           ),
-                                        ),
+                                  ),
                                 ),
                               ),
                               title: Text(
@@ -579,6 +679,7 @@ class _RoadmapDetailScreenState extends ConsumerState<RoadmapDetailScreen> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
+                                  decoration: isTopicDone ? TextDecoration.lineThrough : null,
                                   color: topic.status == TopicStatus.locked
                                       ? (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted)
                                       : (isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary),
@@ -614,17 +715,48 @@ class _RoadmapDetailScreenState extends ConsumerState<RoadmapDetailScreen> {
                                     icon: const Icon(Icons.more_vert_rounded, size: 16),
                                     padding: EdgeInsets.zero,
                                     onSelected: (val) async {
-                                      if (val == 'edit') {
+                                      final repo = ref.read(roadmapRepositoryProvider);
+                                      if (val == 'move_up' && topicIdx > 0) {
+                                        final ids = stage.topics.map((t) => t.id).toList();
+                                        final id = ids.removeAt(topicIdx);
+                                        ids.insert(topicIdx - 1, id);
+                                        await repo.reorderTopics(ids);
+                                        ref.invalidate(roadmapsListProvider);
+                                        ref.invalidate(activeRoadmapSpotlightProvider);
+                                      } else if (val == 'move_down' &&
+                                          topicIdx < stage.topics.length - 1) {
+                                        final ids = stage.topics.map((t) => t.id).toList();
+                                        final id = ids.removeAt(topicIdx);
+                                        ids.insert(topicIdx + 1, id);
+                                        await repo.reorderTopics(ids);
+                                        ref.invalidate(roadmapsListProvider);
+                                        ref.invalidate(activeRoadmapSpotlightProvider);
+                                      } else if (val == 'toggle_done') {
+                                        await repo.updateTopicStatus(
+                                          topic.id,
+                                          isTopicDone ? TopicStatus.inProgress : TopicStatus.completed,
+                                        );
+                                        ref.invalidate(roadmapsListProvider);
+                                        ref.invalidate(activeRoadmapSpotlightProvider);
+                                      } else if (val == 'edit') {
                                         _showAddTopicDialog(stage.id, stage.topics.length, topic: topic);
                                       } else if (val == 'delete') {
-                                        await ref.read(roadmapRepositoryProvider).deleteTopic(topic.id);
+                                        await repo.deleteTopic(topic.id);
                                         ref.invalidate(roadmapsListProvider);
                                         ref.invalidate(activeRoadmapSpotlightProvider);
                                       }
                                     },
-                                    itemBuilder: (_) => const [
-                                      PopupMenuItem(value: 'edit', child: Text('Edit / Rename')),
+                                    itemBuilder: (_) => [
                                       PopupMenuItem(
+                                        value: 'toggle_done',
+                                        child: Text(isTopicDone ? 'Mark Incomplete' : 'Mark Complete'),
+                                      ),
+                                      if (topicIdx > 0)
+                                        const PopupMenuItem(value: 'move_up', child: Text('Move Up')),
+                                      if (topicIdx < stage.topics.length - 1)
+                                        const PopupMenuItem(value: 'move_down', child: Text('Move Down')),
+                                      const PopupMenuItem(value: 'edit', child: Text('Edit / Rename')),
+                                      const PopupMenuItem(
                                         value: 'delete',
                                         child: Text('Delete', style: TextStyle(color: AppColors.softDanger)),
                                       ),

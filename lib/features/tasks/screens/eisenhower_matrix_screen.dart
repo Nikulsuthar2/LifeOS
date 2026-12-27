@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/task.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/app_typography.dart';
+import '../../settings/screens/settings_screen.dart';
 import '../providers/task_provider.dart';
 import '../widgets/task_view_sheet.dart';
 import 'create_task_screen.dart';
@@ -32,102 +34,127 @@ class EisenhowerMatrixScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.lightTextSecondary;
     final tasksAsync = ref.watch(allPendingTasksProvider);
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+      backgroundColor: bg,
       appBar: AppBar(
-        titleSpacing: AppSpacing.lg,
-        title: const Text(
-          'Eisenhower Matrix',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4),
-        ),
+        backgroundColor: bg,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 4,
+        leading: Navigator.canPop(context)
+            ? IconButton(
+                icon: Icon(Icons.arrow_back_ios_new_rounded, size: 19, color: textPrimary),
+                onPressed: () => Navigator.pop(context),
+              )
+            : null,
+        title: Text('Eisenhower Matrix', style: AppTypography.title(color: textPrimary)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_rounded, size: 22),
+            icon: Icon(Icons.add_rounded, size: 22, color: textPrimary),
             tooltip: 'New Task',
             onPressed: () => CreateTaskScreen.open(context),
           ),
-          const SizedBox(width: 6),
+          IconButton(
+            icon: Icon(Icons.settings_outlined, size: 21, color: textSecondary),
+            tooltip: 'Settings',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+          ),
+          const SizedBox(width: 4),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: border),
+        ),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.md, 4, AppSpacing.md, AppSpacing.md),
-          child: tasksAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            error: (e, _) => Center(child: Text('Error: $e')),
-            data: (activeTasks) {
-              final q1 = activeTasks.where((t) => t.resolvedQuadrant == 'q1').toList();
-              final q2 = activeTasks.where((t) => t.resolvedQuadrant == 'q2').toList();
-              final q3 = activeTasks.where((t) => t.resolvedQuadrant == 'q3').toList();
-              final q4 = activeTasks.where((t) => t.resolvedQuadrant == 'q4').toList();
+        child: tasksAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          error: (e, _) => Center(child: Text('Error: $e')),
+          data: (activeTasks) {
+            final q1 = activeTasks.where((t) => t.resolvedQuadrant == 'q1').toList();
+            final q2 = activeTasks.where((t) => t.resolvedQuadrant == 'q2').toList();
+            final q3 = activeTasks.where((t) => t.resolvedQuadrant == 'q3').toList();
+            final q4 = activeTasks.where((t) => t.resolvedQuadrant == 'q4').toList();
 
-              return Column(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _QuadrantDropZone(
-                            code: 'Q1',
-                            title: 'Do First',
-                            subtitle: 'Urgent & Important',
-                            color: AppColors.softDanger,
-                            tasks: q1,
-                            isDark: isDark,
-                            onDrop: (task) => _moveTaskToQuadrant(ref, task, 'q1'),
-                          ),
+            return Column(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _QuadrantDropZone(
+                          code: 'Q1',
+                          title: 'Do First',
+                          subtitle: 'Urgent & Important',
+                          color: AppColors.softDanger,
+                          tasks: q1,
+                          isDark: isDark,
+                          showRightBorder: true,
+                          showBottomBorder: true,
+                          onDrop: (task) => _moveTaskToQuadrant(ref, task, 'q1'),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _QuadrantDropZone(
-                            code: 'Q2',
-                            title: 'Schedule',
-                            subtitle: 'Not Urgent & Important',
-                            color: primary,
-                            tasks: q2,
-                            isDark: isDark,
-                            onDrop: (task) => _moveTaskToQuadrant(ref, task, 'q2'),
-                          ),
+                      ),
+                      Expanded(
+                        child: _QuadrantDropZone(
+                          code: 'Q2',
+                          title: 'Schedule',
+                          subtitle: 'Not Urgent & Important',
+                          color: primary,
+                          tasks: q2,
+                          isDark: isDark,
+                          showRightBorder: false,
+                          showBottomBorder: true,
+                          onDrop: (task) => _moveTaskToQuadrant(ref, task, 'q2'),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _QuadrantDropZone(
-                            code: 'Q3',
-                            title: 'Delegate',
-                            subtitle: 'Urgent, Low Impact',
-                            color: AppColors.warning,
-                            tasks: q3,
-                            isDark: isDark,
-                            onDrop: (task) => _moveTaskToQuadrant(ref, task, 'q3'),
-                          ),
+                ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _QuadrantDropZone(
+                          code: 'Q3',
+                          title: 'Delegate',
+                          subtitle: 'Urgent, Low Impact',
+                          color: AppColors.warning,
+                          tasks: q3,
+                          isDark: isDark,
+                          showRightBorder: true,
+                          showBottomBorder: false,
+                          onDrop: (task) => _moveTaskToQuadrant(ref, task, 'q3'),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _QuadrantDropZone(
-                            code: 'Q4',
-                            title: 'Eliminate',
-                            subtitle: 'Low Priority',
-                            color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                            tasks: q4,
-                            isDark: isDark,
-                            onDrop: (task) => _moveTaskToQuadrant(ref, task, 'q4'),
-                          ),
+                      ),
+                      Expanded(
+                        child: _QuadrantDropZone(
+                          code: 'Q4',
+                          title: 'Eliminate',
+                          subtitle: 'Low Priority',
+                          color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                          tasks: q4,
+                          isDark: isDark,
+                          showRightBorder: false,
+                          showBottomBorder: false,
+                          onDrop: (task) => _moveTaskToQuadrant(ref, task, 'q4'),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              );
-            },
-          ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -141,6 +168,8 @@ class _QuadrantDropZone extends StatelessWidget {
   final Color color;
   final List<TaskItem> tasks;
   final bool isDark;
+  final bool showRightBorder;
+  final bool showBottomBorder;
   final ValueChanged<TaskItem> onDrop;
 
   const _QuadrantDropZone({
@@ -150,6 +179,8 @@ class _QuadrantDropZone extends StatelessWidget {
     required this.color,
     required this.tasks,
     required this.isDark,
+    required this.showRightBorder,
+    required this.showBottomBorder,
     required this.onDrop,
   });
 
@@ -159,33 +190,31 @@ class _QuadrantDropZone extends StatelessWidget {
       onAcceptWithDetails: (details) => onDrop(details.data),
       builder: (context, candidateData, rejectedData) {
         final isHovering = candidateData.isNotEmpty;
+        final surface = isDark ? AppColors.darkSurface : AppColors.lightSurface;
+        final elevated = isDark ? AppColors.darkCardElevated : AppColors.lightCardElevated;
+        final border = isDark ? AppColors.darkBorder : AppColors.lightBorder;
+        final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary;
+        final textMuted = isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted;
+
         return AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.darkCard : Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isHovering
-                  ? color
-                  : (isDark ? Colors.white.withValues(alpha: 0.08) : AppColors.lightBorder),
-              width: isHovering ? 2 : 1,
+            color: isHovering ? color.withValues(alpha: 0.06) : surface,
+            borderRadius: BorderRadius.zero,
+            border: Border(
+              right: showRightBorder ? BorderSide(color: border) : BorderSide.none,
+              bottom: showBottomBorder ? BorderSide(color: border) : BorderSide.none,
             ),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
                 // Quadrant Header Strip
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkCardElevated : const Color(0xFFF5F5FA),
-                    border: Border(
-                      bottom: BorderSide(
-                        color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightBorder,
-                      ),
-                    ),
+                    color: elevated,
+                    border: Border(bottom: BorderSide(color: border)),
                   ),
                   child: Row(
                     children: [
@@ -193,11 +222,14 @@ class _QuadrantDropZone extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: color.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(AppRadius.sm),
                         ),
                         child: Text(
                           code,
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color),
+                          style: AppTypography.tabular(
+                            AppTypography.caption(color: color)
+                                .copyWith(fontSize: 10.5, fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 6),
@@ -209,26 +241,24 @@ class _QuadrantDropZone extends StatelessWidget {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                              style: AppTypography.caption(color: textPrimary)
+                                  .copyWith(fontSize: 12.5, fontWeight: FontWeight.w600),
                             ),
                             Text(
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
-                              ),
+                              style: AppTypography.caption(color: textMuted)
+                                  .copyWith(fontSize: 9.5),
                             ),
                           ],
                         ),
                       ),
                       Text(
                         '${tasks.length}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: color,
+                        style: AppTypography.tabular(
+                          AppTypography.caption(color: color)
+                              .copyWith(fontSize: 11, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -241,12 +271,9 @@ class _QuadrantDropZone extends StatelessWidget {
                       ? Center(
                           child: Text(
                             isHovering ? 'Drop here' : 'Drag tasks here',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: isHovering
-                                  ? color
-                                  : (isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted),
-                            ),
+                            style: AppTypography.caption(
+                              color: isHovering ? color : textMuted,
+                            ).copyWith(fontSize: 11),
                           ),
                         )
                       : ListView.separated(
@@ -258,18 +285,16 @@ class _QuadrantDropZone extends StatelessWidget {
                             final chip = Container(
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                               decoration: BoxDecoration(
-                                color: isDark ? AppColors.darkCardElevated : const Color(0xFFF6F6FA),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.lightBorder,
-                                ),
+                                color: elevated,
+                                borderRadius: BorderRadius.circular(AppRadius.inner),
+                                border: Border.all(color: border),
                               ),
                               child: Row(
                                 children: [
                                   Icon(
                                     Icons.drag_indicator_rounded,
                                     size: 14,
-                                    color: isDark ? AppColors.darkTextMuted : AppColors.lightTextMuted,
+                                    color: textMuted,
                                   ),
                                   const SizedBox(width: 5),
                                   Expanded(
@@ -277,11 +302,8 @@ class _QuadrantDropZone extends StatelessWidget {
                                       task.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
-                                      ),
+                                      style: AppTypography.caption(color: textPrimary)
+                                          .copyWith(fontSize: 11.5, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ],
@@ -301,7 +323,7 @@ class _QuadrantDropZone extends StatelessWidget {
                               childWhenDragging: Opacity(opacity: 0.35, child: chip),
                               child: InkWell(
                                 onTap: () => TaskViewSheet.show(context, task),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(AppRadius.inner),
                                 child: chip,
                               ),
                             );
@@ -310,9 +332,8 @@ class _QuadrantDropZone extends StatelessWidget {
                 ),
               ],
             ),
-          ),
-        );
-      },
-    );
+          );
+        },
+      );
+    }
   }
-}

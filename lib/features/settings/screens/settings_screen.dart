@@ -11,6 +11,7 @@ import '../../gamification/providers/gamification_provider.dart';
 import '../../gamification/screens/gamification_screen.dart';
 import '../../journal/providers/journal_provider.dart';
 import '../../track/focus/providers/focus_provider.dart';
+import '../widgets/ai_selective_export_sheet.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -289,29 +290,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: SegmentedButton<ThemeMode>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                        value: ThemeMode.system,
-                        icon: Icon(Icons.brightness_auto, size: 16),
-                        label: Text('System'),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.light,
-                        icon: Icon(Icons.light_mode, size: 16),
-                        label: Text('Light'),
-                      ),
-                      ButtonSegment(
-                        value: ThemeMode.dark,
-                        icon: Icon(Icons.dark_mode, size: 16),
-                        label: Text('Dark'),
-                      ),
-                    ],
-                    selected: {themeSettings.themeMode},
-                    onSelectionChanged: (newSelection) {
-                      themeNotifier.setThemeMode(newSelection.first);
-                    },
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<ThemeMode>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          icon: Icon(Icons.brightness_auto, size: 16),
+                          label: Text('System'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          icon: Icon(Icons.light_mode, size: 16),
+                          label: Text('Light'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          icon: Icon(Icons.dark_mode, size: 16),
+                          label: Text('Dark'),
+                        ),
+                      ],
+                      selected: {themeSettings.themeMode},
+                      onSelectionChanged: (newSelection) {
+                        themeNotifier.setThemeMode(newSelection.first);
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -433,6 +437,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
+                ListTile(
+                  leading: Icon(Icons.auto_awesome_outlined, color: primary),
+                  title: const Text('Export for AI (Selective)', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Pick today/7d/all and specific modules to copy'),
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+                  onTap: () => AiSelectiveExportSheet.show(context),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.download_outlined, color: AppColors.success),
                   title: const Text('Export JSON Backup', style: TextStyle(fontWeight: FontWeight.w600)),

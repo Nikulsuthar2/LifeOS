@@ -12,6 +12,8 @@ class MainTabAppBar extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget>? actions;
   final bool showSettings;
   final Key? settingsButtonKey;
+  final PreferredSizeWidget? bottom;
+  final bool showBottomBorder;
 
   const MainTabAppBar({
     super.key,
@@ -20,10 +22,14 @@ class MainTabAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions,
     this.showSettings = true,
     this.settingsButtonKey,
+    this.bottom,
+    this.showBottomBorder = true,
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 1);
+  Size get preferredSize => Size.fromHeight(
+        kToolbarHeight + (bottom?.preferredSize.height ?? 0) + (showBottomBorder ? 1 : 0),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -62,10 +68,20 @@ class MainTabAppBar extends StatelessWidget implements PreferredSizeWidget {
           const SizedBox(width: 4),
         ],
       ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Container(height: 1, color: border),
-      ),
+      bottom: bottom != null || showBottomBorder
+          ? PreferredSize(
+              preferredSize: Size.fromHeight(
+                (bottom?.preferredSize.height ?? 0) + (showBottomBorder ? 1 : 0),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ?bottom,
+                  if (showBottomBorder) Container(height: 1, color: border),
+                ],
+              ),
+            )
+          : null,
     );
   }
 }

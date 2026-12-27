@@ -26,14 +26,14 @@ class RoutineBlock {
   Color get color => Color(colorValue);
 
   bool appliesToWeekday(int weekday) {
-    final trimmed = daysOfWeek.trim().toLowerCase();
+    final trimmed = daysOfWeek.replaceAll('[', '').replaceAll(']', '').trim().toLowerCase();
     if (trimmed.isEmpty || trimmed == 'all') return true;
     final parts = trimmed.split(',').map((e) => e.trim()).toSet();
     return parts.contains(weekday.toString());
   }
 
   String get daysSummaryLabel {
-    final trimmed = daysOfWeek.trim().toLowerCase();
+    final trimmed = daysOfWeek.replaceAll('[', '').replaceAll(']', '').trim().toLowerCase();
     if (trimmed.isEmpty || trimmed == 'all') return 'Every day';
     if (trimmed == '1,2,3,4,5') return 'Workdays';
     if (trimmed == '6,7') return 'Weekends';
